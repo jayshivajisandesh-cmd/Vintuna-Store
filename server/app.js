@@ -27,6 +27,11 @@ const upload = multer({
 
 app.set("trust proxy", 1);
 app.use(express.json({ limit: "32kb" }));
+app.use((request, _response, next) => {
+  const path = request.query.path;
+  if (typeof path === "string" && path) request.url = `/${path}`;
+  next();
+});
 
 let connectionPromise;
 let seedPromise;

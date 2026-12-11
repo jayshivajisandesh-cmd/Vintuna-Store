@@ -34,11 +34,11 @@ Vintuna is a React storefront backed by an Express API. Product records are stor
 
 ## Deploy to Vercel
 
-1. Push this project to GitHub and import that repository in Vercel. Vercel detects Vite; use `npm run build` as the build command and `dist` as the output directory.
+1. Push this project to GitHub and import that repository in Vercel. Vercel detects Vite; use `npm run build` as the build command and `dist` as the output directory. The Vercel rewrites route API requests to Express and send SPA paths such as `/admin` to React.
 2. In **Project Settings → Environment Variables**, add `MONGODB_URI`, all three Cloudinary values, `ADMIN_PASSWORD`, and `JWT_SECRET`. Add them for Production and Preview if needed. Never commit `.env` or paste secrets into chat.
 3. In MongoDB Atlas, create a database user with access only to this database and allow connections from Vercel. Atlas network access may require `0.0.0.0/0` for Vercel deployments without static egress IPs; use a strong database password and restrict the database user's permissions.
 4. Redeploy after setting the environment variables.
-5. On the live storefront, choose **Add product**, enter `ADMIN_PASSWORD`, then add products. Only administrators can create products; public visitors can browse and send orders by WhatsApp.
+5. On the live storefront, choose **Admin panel**, enter `ADMIN_PASSWORD`, then add products. Only administrators can create products; public visitors can browse and send orders by WhatsApp.
 
 The admin screen is also available directly at `/admin`. Sign in with `ADMIN_PASSWORD` to upload photos and see the current product catalog.
 

@@ -186,16 +186,12 @@ footer { background: #242529; color: #cfd0d4; }
 .quick-price { color: var(--orange); font-size: 24px; font-weight: 800; }
 .quick-details .add-button { width: 100%; margin-top: 22px; }
 .checkout-modal { width: min(560px, calc(100% - 32px)); padding: 28px; }
-.product-upload-modal { width: min(560px, calc(100% - 32px)); padding: 28px; }
-.product-upload-modal .checkout-header h2 { margin-right: 28px; }
-.storage-note { margin: -10px 0 18px; color: var(--muted); font-size: 11px; line-height: 1.6; }
 .product-form { display: grid; gap: 14px; }
 .product-form label { display: grid; gap: 7px; color: #65666d; font-size: 11px; font-weight: 700; }
 .product-form input, .product-form select { width: 100%; min-width: 0; border: 1px solid var(--line); border-radius: 5px; outline: 0; padding: 11px; background: #fff; }
 .product-form input:focus, .product-form select:focus { border-color: var(--orange); }
 .product-form input[type="file"] { padding: 8px; }
 .product-form .form-grid { align-items: start; }
-.admin-logout { display: block; margin: 12px auto 0; border: 0; background: transparent; color: var(--muted); font-size: 11px; text-decoration: underline; }
 .loading-message, .products-error { padding: 28px; color: var(--muted); text-align: center; }
 .products-error p { margin: 0 0 12px; }
 .quick-old-price { display: inline-block; margin-left: 8px; color: #aaa; font-size: 12px; }
