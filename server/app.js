@@ -3,17 +3,17 @@ import crypto from "node:crypto";
 import express from "express";
 import rateLimit from "express-rate-limit";
 import jwt from "jsonwebtoken";
-import { v2 as cloudinary } from "cloudinary";
-import mongoose from "mongoose";
 import multer from "multer";
-import { seedProducts } from "../shared/seed-products.js";
-import Product from "./models/Product.js";
+import { v2 as cloudinary } from "cloudinary";
+import { defaultHomepage } from "../shared/default-homepage.js";
+import { getHomepage, saveHomepage } from "./homepage-store.js";
+import { deleteProduct, getProducts, saveProduct } from "./product-store.js";
 
 const app = express();
 const router = express.Router();
 const upload = multer({
   storage: multer.memoryStorage(),
-  limits: { fileSize: 3 * 1024 * 1024, files: 1 },
+  limits: { fileSize: 3 * 1024 * 1024, files: 2 },
   fileFilter: (_request, file, callback) => {
     if (!file.mimetype.startsWith("image/")) {
       const error = new Error("Choose an image file.");
@@ -33,90 +33,21 @@ app.use((request, _response, next) => {
   next();
 });
 
-let connectionPromise;
-let seedPromise;
-
-async function connectToDatabase() {
-  if (!process.env.MONGODB_URI) {
-    const error = new Error("MongoDB is not configured. Set MONGODB_URI in your environment.");
-    error.status = 503;
-    throw error;
-  }
-  if (mongoose.connection.readyState === 1) return;
-  if (!connectionPromise) {
-    connectionPromise = mongoose.connect(process.env.MONGODB_URI)
-      .then(() => undefined)
-      .catch(error => {
-        connectionPromise = null;
-        throw error;
-      });
-  }
-  await connectionPromise;
-}
-
-async function ensureSeedProducts() {
-  if (!seedPromise) {
-    seedPromise = (async () => {
-      if (await Product.exists({})) return;
-      await Product.insertMany(seedProducts.map((product, index) => ({
-        ...product,
-        position: index + 1
-      })));
-    })().catch(error => {
-      seedPromise = null;
-      throw error;
-    });
-  }
-  await seedPromise;
-}
-
 function publicProduct(product) {
   return {
     id: product.publicId,
     name: product.name,
     category: product.category,
+    description: product.description || "",
     price: product.price,
     oldPrice: product.oldPrice,
-    rating: product.rating,
-    reviews: product.reviews,
-    badge: product.badge,
-    imageUrl: product.imageUrl,
-    color: product.color,
-    icon: product.icon
+    rating: product.rating || 0,
+    reviews: product.reviews || 0,
+    badge: product.badge || "",
+    imageUrl: product.imageUrl || "",
+    color: product.color || "#d5bbb0",
+    icon: product.icon || "✦"
   };
-}
-
-function hasRequiredCloudinaryConfig() {
-  return Boolean(
-    process.env.CLOUDINARY_CLOUD_NAME &&
-    process.env.CLOUDINARY_API_KEY &&
-    process.env.CLOUDINARY_API_SECRET
-  );
-}
-
-function uploadProductImage(file) {
-  cloudinary.config({
-    cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
-    api_key: process.env.CLOUDINARY_API_KEY,
-    api_secret: process.env.CLOUDINARY_API_SECRET
-  });
-  return new Promise((resolve, reject) => {
-    const stream = cloudinary.uploader.upload_stream({
-      folder: "vintuna/products",
-      resource_type: "image"
-    }, (error, result) => {
-      if (error) {
-        reject(error);
-        return;
-      }
-      if (!result?.secure_url) {
-        reject(new Error("Cloudinary did not return an image URL."));
-        return;
-      }
-      resolve(result.secure_url);
-    });
-    stream.end(file.buffer);
-  });
 }
 
 function requireAdmin(request, response, next) {
@@ -127,7 +58,7 @@ function requireAdmin(request, response, next) {
   }
   try {
     const identity = jwt.verify(token, process.env.JWT_SECRET);
-    if (!identity || typeof identity !== "object" || identity.role !== "admin") {
+    if (!identity || identity.role !== "admin") {
       response.status(401).json({ error: "Admin sign-in is required." });
       return;
     }
@@ -135,6 +66,86 @@ function requireAdmin(request, response, next) {
   } catch {
     response.status(401).json({ error: "Your admin session expired. Sign in again." });
   }
+}
+
+function hasCloudinaryConfig() {
+  return Boolean(
+    process.env.CLOUDINARY_CLOUD_NAME &&
+    process.env.CLOUDINARY_API_KEY &&
+    process.env.CLOUDINARY_API_SECRET
+  );
+}
+
+async function uploadImage(file, folder) {
+  if (!hasCloudinaryConfig()) {
+    const error = new Error("Cloudinary is not configured on the server.");
+    error.status = 503;
+    throw error;
+  }
+  cloudinary.config({
+    cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
+    api_key: process.env.CLOUDINARY_API_KEY,
+    api_secret: process.env.CLOUDINARY_API_SECRET
+  });
+  return new Promise((resolve, reject) => {
+    const stream = cloudinary.uploader.upload_stream({
+      folder,
+      resource_type: "image"
+    }, (error, result) => {
+      if (error) reject(error);
+      else if (result?.secure_url) resolve(result.secure_url);
+      else reject(new Error("Cloudinary did not return an image URL."));
+    });
+    stream.end(file.buffer);
+  });
+}
+
+async function uploadProductImage(file) {
+  return uploadImage(file, "vintuna/products");
+}
+
+function validateHomepage(body, existing) {
+  const homepage = { ...defaultHomepage, ...existing };
+  const colorFields = new Set([
+    "heroBackgroundStart", "heroBackgroundMiddle", "heroBackgroundEnd",
+    "siteBackground", "headerBackground", "accentColor", "dealBackground",
+    "categoryTileBackground", "footerBackground"
+  ]);
+  for (const [key, value] of Object.entries(body)) {
+    if (!Object.hasOwn(defaultHomepage, key) || key === "logoUrl" || key === "heroArtUrl") continue;
+    if (typeof value !== "string" || value.length > 2000) {
+      return { error: `Invalid value for ${key}.` };
+    }
+    if (colorFields.has(key) && !/^#[0-9a-f]{6}$/i.test(value)) {
+      return { error: `Choose a valid color for ${key}.` };
+    }
+    homepage[key] = value.trim();
+  }
+  const phoneDigits = homepage.phoneNumber.replace(/\D/g, "");
+  if (phoneDigits.length < 8 || phoneDigits.length > 15) {
+    return { error: "Enter a valid contact number with 8 to 15 digits." };
+  }
+  return { value: homepage };
+}
+
+function validateProduct(body, existing = null) {
+  const name = String(body.name || existing?.name || "").trim();
+  const category = String(body.category || existing?.category || "");
+  const description = String(body.description ?? existing?.description ?? "").trim();
+  const price = Number(body.price ?? existing?.price);
+  const oldPrice = body.oldPrice ? Number(body.oldPrice) : (existing?.oldPrice ?? null);
+  const color = String(body.color || existing?.color || "#d5bbb0");
+  const allowedCategories = ["Watches", "Eyewear", "Cosmetics", "Purses", "Belts", "Jewelry", "Combo Packs"];
+
+  if (!name || name.length > 80) return { error: "Enter a product name with at most 80 characters." };
+  if (!allowedCategories.includes(category)) return { error: "Choose a valid product category." };
+  if (description.length > 500) return { error: "Keep the description to 500 characters or less." };
+  if (!Number.isSafeInteger(price) || price < 1) return { error: "Enter a valid product price." };
+  if (oldPrice !== null && (!Number.isSafeInteger(oldPrice) || oldPrice <= price)) {
+    return { error: "Original price must be greater than the sale price." };
+  }
+  if (!/^#[0-9a-f]{6}$/i.test(color)) return { error: "Choose a valid six-digit hex color." };
+  return { value: { name, category, description, price, oldPrice, color } };
 }
 
 const loginLimiter = rateLimit({
@@ -145,15 +156,29 @@ const loginLimiter = rateLimit({
   message: { error: "Too many sign-in attempts. Please wait 15 minutes and try again." }
 });
 
-router.get("/health", (_request, response) => {
-  response.json({ status: "ok" });
+router.get("/health", (_request, response) => response.json({ status: "ok" }));
+
+router.get("/products", async (_request, response, next) => {
+  try {
+    const products = await getProducts();
+    response.json(products.map(publicProduct));
+  } catch (error) {
+    next(error);
+  }
 });
 
-router.post("/auth/login", loginLimiter, (request, response, next) => {
+router.get("/homepage", async (_request, response, next) => {
+  try {
+    response.json(await getHomepage());
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.post("/auth/login", loginLimiter, (request, response) => {
   const password = request.body?.password;
   const expectedPassword = process.env.ADMIN_PASSWORD;
-  const signingSecret = process.env.JWT_SECRET;
-  if (!expectedPassword || !signingSecret) {
+  if (!expectedPassword || !process.env.JWT_SECRET) {
     response.status(503).json({ error: "Admin sign-in is not configured on the server." });
     return;
   }
@@ -161,28 +186,37 @@ router.post("/auth/login", loginLimiter, (request, response, next) => {
     response.status(400).json({ error: "Enter the admin password." });
     return;
   }
-
   const supplied = Buffer.from(password);
   const expected = Buffer.from(expectedPassword);
-  const matches = supplied.length === expected.length && crypto.timingSafeEqual(supplied, expected);
-  if (!matches) {
+  if (supplied.length !== expected.length || !crypto.timingSafeEqual(supplied, expected)) {
     response.status(401).json({ error: "Incorrect admin password." });
     return;
   }
-  try {
-    const token = jwt.sign({ role: "admin" }, signingSecret, { expiresIn: "8h" });
-    response.json({ token });
-  } catch (error) {
-    next(error);
-  }
+  response.json({ token: jwt.sign({ role: "admin" }, process.env.JWT_SECRET, { expiresIn: "8h" }) });
 });
 
-router.get("/products", async (_request, response, next) => {
+router.put("/homepage", requireAdmin, upload.fields([
+  { name: "logoImage", maxCount: 1 },
+  { name: "heroImage", maxCount: 1 }
+]), async (request, response, next) => {
   try {
-    await connectToDatabase();
-    await ensureSeedProducts();
-    const products = await Product.find().sort({ position: 1, createdAt: -1 }).lean();
-    response.json(products.map(publicProduct));
+    const existing = await getHomepage();
+    const validation = validateHomepage(request.body, existing);
+    if (validation.error) {
+      response.status(400).json({ error: validation.error });
+      return;
+    }
+    const files = request.files || {};
+    if (request.body.clearLogoImage === "true") validation.value.logoUrl = "";
+    if (request.body.clearHeroImage === "true") validation.value.heroArtUrl = "";
+    if (files.logoImage?.[0]) {
+      validation.value.logoUrl = await uploadImage(files.logoImage[0], "vintuna/branding");
+    }
+    if (files.heroImage?.[0]) {
+      validation.value.heroArtUrl = await uploadImage(files.heroImage[0], "vintuna/branding");
+    }
+    const homepage = await saveHomepage(validation.value);
+    response.json(homepage);
   } catch (error) {
     next(error);
   }
@@ -190,52 +224,71 @@ router.get("/products", async (_request, response, next) => {
 
 router.post("/products", requireAdmin, upload.single("image"), async (request, response, next) => {
   try {
-    const { name, category, price: rawPrice, oldPrice: rawOldPrice } = request.body;
-    const price = Number(rawPrice);
-    const oldPrice = rawOldPrice ? Number(rawOldPrice) : null;
-    const allowedCategories = Product.schema.path("category").enumValues;
-
-    if (typeof name !== "string" || !name.trim() || name.trim().length > 80) {
-      response.status(400).json({ error: "Enter a product name with at most 80 characters." });
-      return;
-    }
-    if (!allowedCategories.includes(category)) {
-      response.status(400).json({ error: "Choose a valid product category." });
-      return;
-    }
-    if (!Number.isSafeInteger(price) || price < 1) {
-      response.status(400).json({ error: "Enter a valid product price." });
-      return;
-    }
-    if (oldPrice !== null && (!Number.isSafeInteger(oldPrice) || oldPrice <= price)) {
-      response.status(400).json({ error: "Original price must be greater than the sale price." });
+    const validation = validateProduct(request.body);
+    if (validation.error) {
+      response.status(400).json({ error: validation.error });
       return;
     }
     if (!request.file) {
       response.status(400).json({ error: "Choose a product photo." });
       return;
     }
-    if (!hasRequiredCloudinaryConfig()) {
-      response.status(503).json({ error: "Product photo storage is not configured on the server." });
-      return;
-    }
-
-    await connectToDatabase();
     const imageUrl = await uploadProductImage(request.file);
-    const discount = oldPrice ? Math.round((oldPrice - price) / oldPrice * 100) : 0;
-    const product = await Product.create({
-      publicId: new mongoose.Types.ObjectId().toString(),
-      name: name.trim(),
-      category,
-      price,
-      oldPrice,
+    const oldPrice = validation.value.oldPrice;
+    const discount = oldPrice ? Math.round((oldPrice - validation.value.price) / oldPrice * 100) : 0;
+    const product = {
+      publicId: crypto.randomUUID(),
+      ...validation.value,
       rating: 0,
       reviews: 0,
       badge: discount > 0 ? `-${discount}%` : "",
       imageUrl,
-      position: 0
-    });
+      icon: "✦",
+      position: Date.now()
+    };
+    await saveProduct(product);
     response.status(201).json(publicProduct(product));
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.put("/products/:id", requireAdmin, upload.single("image"), async (request, response, next) => {
+  try {
+    const products = await getProducts();
+    const existing = products.find(item => item.publicId === request.params.id);
+    if (!existing) {
+      response.status(404).json({ error: "Product not found." });
+      return;
+    }
+    const validation = validateProduct(request.body, existing);
+    if (validation.error) {
+      response.status(400).json({ error: validation.error });
+      return;
+    }
+    const oldPrice = validation.value.oldPrice;
+    const discount = oldPrice ? Math.round((oldPrice - validation.value.price) / oldPrice * 100) : 0;
+    const product = {
+      ...existing,
+      ...validation.value,
+      badge: discount > 0 ? `-${discount}%` : "",
+      imageUrl: request.file ? await uploadProductImage(request.file) : existing.imageUrl
+    };
+    await saveProduct(product);
+    response.json(publicProduct(product));
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.delete("/products/:id", requireAdmin, async (request, response, next) => {
+  try {
+    const deleted = await deleteProduct(request.params.id);
+    if (!deleted) {
+      response.status(404).json({ error: "Product not found." });
+      return;
+    }
+    response.status(204).end();
   } catch (error) {
     next(error);
   }
@@ -245,17 +298,12 @@ app.use("/api", router);
 app.use("/", router);
 app.use((error, _request, response, _next) => {
   if (error instanceof multer.MulterError) {
-    const message = error.code === "LIMIT_FILE_SIZE"
-      ? "Choose an image smaller than 3 MB."
-      : "Could not process the uploaded image.";
-    response.status(400).json({ error: message });
+    response.status(400).json({ error: error.code === "LIMIT_FILE_SIZE" ? "Choose an image smaller than 3 MB." : "Could not process the uploaded image." });
     return;
   }
   const status = Number.isInteger(error.status) ? error.status : 500;
   if (status >= 500) console.error("API request failed:", error.message);
-  response.status(status).json({
-    error: status === 500 ? "The request could not be completed. Please try again." : error.message
-  });
+  response.status(status).json({ error: status === 500 ? "The request could not be completed. Please try again." : error.message });
 });
 
 export default app;

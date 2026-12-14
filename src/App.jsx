@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { defaultHomepage } from "../shared/default-homepage.js";
 
 const categories = [
   { name: "Watches", icon: "⌚", color: "#eee8dc" },
@@ -44,69 +45,84 @@ function ProductImage({ product, className = "" }) {
   );
 }
 
-function AdminPanel({ token, products, productsError, productsLoading, busy, toast, onLogin, onSaveProduct, onLogout }) {
+function AdminPanel({ token, products, productsError, productsLoading, busy, toast, editing, homepage, onHomepageChange, onSaveHomepage, onLogin, onSaveProduct, onEditProduct, onDeleteProduct, onCancelEdit, onLogout }) {
+  const [adminSection, setAdminSection] = useState("products");
+  const textField = (label, name, multiline = false) => (
+    <label key={name}>{label}
+      {multiline
+        ? <textarea name={name} rows="3" value={homepage[name]} onChange={onHomepageChange} />
+        : <input name={name} value={homepage[name]} onChange={onHomepageChange} />}
+    </label>
+  );
+  const colorField = (label, name) => (
+    <label key={name}>{label}<input name={name} type="color" value={homepage[name]} onChange={onHomepageChange} /></label>
+  );
   return (
     <div className="admin-page">
       <header className="admin-header">
         <a className="brand" href="/" aria-label="Back to Vintuna storefront">
-          <span className="brand-mark">V</span>
-          <span><strong>VINTUNA</strong><small>STORE ADMIN</small></span>
+          <img className="brand-logo" src={homepage.logoUrl || "/vintuna-logo.jpg"} alt="" />
+          <span><strong>{homepage.shopName}</strong><small>STORE ADMIN</small></span>
         </a>
         <a className="outline-button admin-back-link" href="/">← Back to storefront</a>
       </header>
-
       <main className="admin-main">
         <div className="admin-page-heading">
           <div>
             <span className="section-kicker">SHOP MANAGEMENT</span>
             <h1>Product admin</h1>
-            <p>Add products to the live Vintuna store. Changes are shared with all visitors.</p>
+            <p>Add, edit, or remove products and Cloudinary photos.</p>
           </div>
           {token && <button className="outline-button" type="button" onClick={onLogout}>Sign out</button>}
         </div>
-
         {!token ? (
           <section className="admin-login-card" aria-labelledby="adminLoginTitle">
             <div className="admin-card-icon" aria-hidden="true">⌑</div>
             <h2 id="adminLoginTitle">Admin sign in</h2>
-            <p>Sign in with the store admin password to manage products.</p>
+            <p>Sign in with the store admin password.</p>
             <form className="product-form" onSubmit={onLogin}>
               <label>Admin password<input name="password" type="password" autoComplete="current-password" required /></label>
               <button className="checkout-button" type="submit" disabled={busy}>{busy ? "Signing in…" : "Sign in"}</button>
             </form>
           </section>
         ) : (
-          <div className="admin-dashboard">
+          <>
+          <div className="admin-section-tabs" role="tablist" aria-label="Admin sections">
+            <button type="button" className={adminSection === "products" ? "active" : ""} onClick={() => setAdminSection("products")}>Products</button>
+            <button type="button" className={adminSection === "homepage" ? "active" : ""} onClick={() => setAdminSection("homepage")}>Homepage editor</button>
+          </div>
+          {adminSection === "products" ? <div className="admin-dashboard">
             <section className="admin-form-card" aria-labelledby="uploadTitle">
               <div className="admin-card-heading">
                 <span className="section-kicker">CATALOG</span>
-                <h2 id="uploadTitle">Upload a product</h2>
-                <p>Product images must be JPG, PNG, or another supported image under 3 MB.</p>
+                <h2 id="uploadTitle">{editing ? "Edit product" : "Upload a product"}</h2>
               </div>
               <form className="product-form" onSubmit={onSaveProduct}>
-                <label>Product name<input name="name" required maxLength="80" placeholder="e.g. Classic Leather Watch" /></label>
+                <label>Product name<input name="name" required maxLength="80" defaultValue={editing?.name || ""} /></label>
+                <label>Description<textarea name="description" maxLength="500" rows="4" defaultValue={editing?.description || ""} placeholder="Describe the product..." /></label>
                 <div className="form-grid">
                   <label>Category
-                    <select name="category" required defaultValue="Watches">
+                    <select name="category" required defaultValue={editing?.category || "Watches"}>
                       {categories.map(item => <option key={item.name} value={item.name}>{item.name === "Purses" ? "Bags / Purses" : item.name}</option>)}
                     </select>
                   </label>
-                  <label>Price (रु)<input name="price" type="number" min="1" step="1" required placeholder="1500" /></label>
+                  <label>Price (रु)<input name="price" type="number" min="1" step="1" required defaultValue={editing?.price || ""} /></label>
                 </div>
                 <div className="form-grid">
-                  <label>Original price (रु)<input name="oldPrice" type="number" min="1" step="1" placeholder="Optional" /></label>
-                  <label>Product photo<input name="image" type="file" accept="image/*" required /></label>
+                  <label>Original price (रु)<input name="oldPrice" type="number" min="1" step="1" defaultValue={editing?.oldPrice || ""} /></label>
+                  <label>Product color<input name="color" type="color" defaultValue={/^#[0-9a-f]{6}$/i.test(editing?.color || "") ? editing.color : "#d5bbb0"} /></label>
                 </div>
-                <button className="checkout-button" type="submit" disabled={busy}>{busy ? "Uploading…" : "Save product"}</button>
+                <label>Product photo<input name="image" type="file" accept="image/*" required={!editing} /></label>
+                <button className="checkout-button" type="submit" disabled={busy}>{busy ? "Saving…" : editing ? "Save changes" : "Add product"}</button>
+                {editing && <button className="outline-button" type="button" onClick={onCancelEdit}>Cancel edit</button>}
               </form>
             </section>
-
             <section className="admin-products-card" aria-labelledby="adminProductsTitle">
               <div className="admin-card-heading admin-products-heading">
                 <div><span className="section-kicker">STORE CATALOG</span><h2 id="adminProductsTitle">Products</h2></div>
                 <span className="admin-product-count">{products.length}</span>
               </div>
-              {productsLoading && <p className="loading-message" role="status">Loading products…</p>}
+              {productsLoading && <p className="loading-message">Loading products…</p>}
               {productsError && <p className="admin-error" role="alert">{productsError}</p>}
               {!productsLoading && !productsError && (
                 <div className="admin-product-list">
@@ -120,14 +136,92 @@ function AdminPanel({ token, products, productsError, productsLoading, busy, toa
                       <div className="admin-product-price">
                         <strong>{money(product.price)}</strong>
                         {product.oldPrice && <del>{money(product.oldPrice)}</del>}
+                        <span>
+                          <button type="button" onClick={() => onEditProduct(product)}>Edit</button>
+                          <button type="button" onClick={() => onDeleteProduct(product)}>Delete</button>
+                        </span>
                       </div>
                     </article>
                   ))}
-                  {!products.length && <p className="no-results">No products yet. Upload your first product.</p>}
                 </div>
               )}
             </section>
-          </div>
+          </div> : (
+            <form className="homepage-editor" onSubmit={onSaveHomepage}>
+              <p className="homepage-upload-note">Text and color changes save without extra setup. Logo and hero artwork uploads need Cloudinary credentials in your local .env file.</p>
+              <section className="admin-form-card">
+                <div className="admin-card-heading"><span className="section-kicker">BRAND</span><h2>Shop identity & contact</h2></div>
+                <div className="product-form homepage-field-grid">
+                  {textField("Shop name", "shopName")}
+                  {textField("Tagline", "tagline")}
+                  {textField("Location in top bar", "location")}
+                  {textField("Phone / WhatsApp number", "phoneNumber")}
+                </div>
+                <div className="form-grid homepage-assets">
+                  <label>Shop logo (image)<input name="logoImage" type="file" accept="image/*" /></label>
+                  {homepage.logoUrl && <label className="homepage-clear-image"><input name="clearLogoImage" type="checkbox" value="true" /> Remove custom logo</label>}
+                  {homepage.logoUrl && <img className="homepage-image-preview" src={homepage.logoUrl} alt="Current shop logo" />}
+                </div>
+              </section>
+              <section className="admin-form-card">
+                <div className="admin-card-heading"><span className="section-kicker">HERO / HOLOGRAM</span><h2>Homepage banner</h2></div>
+                <div className="product-form homepage-field-grid">
+                  {textField("Small top line", "heroEyebrow")}
+                  {textField("Main heading", "heroTitle")}
+                  {textField("Highlighted heading", "heroAccent")}
+                  {textField("Description", "heroDescription", true)}
+                  {textField("Button text", "heroCta")}
+                  {textField("Price badge label", "heroPriceLabel")}
+                  {textField("Price badge text", "heroPrice")}
+                </div>
+                <div className="form-grid homepage-assets">
+                  <label>Hero artwork / hologram (image)<input name="heroImage" type="file" accept="image/*" /></label>
+                  {homepage.heroArtUrl && <label className="homepage-clear-image"><input name="clearHeroImage" type="checkbox" value="true" /> Remove custom hero artwork</label>}
+                  {homepage.heroArtUrl && <img className="homepage-image-preview" src={homepage.heroArtUrl} alt="Current hero artwork" />}
+                </div>
+                <div className="form-grid homepage-color-grid">
+                  {colorField("Hero background start", "heroBackgroundStart")}
+                  {colorField("Hero background middle", "heroBackgroundMiddle")}
+                  {colorField("Hero background end", "heroBackgroundEnd")}
+                </div>
+              </section>
+              <section className="admin-form-card">
+                <div className="admin-card-heading"><span className="section-kicker">PAGE SECTIONS</span><h2>Sale, categories & products</h2></div>
+                <div className="product-form homepage-field-grid">
+                  {textField("Sale title", "dealTitle")}
+                  {textField("Sale subtitle", "dealSubtitle")}
+                  {textField("Sale button text", "dealCta")}
+                  {textField("Categories small heading", "categoriesKicker")}
+                  {textField("Categories title", "categoriesTitle")}
+                  {textField("Products small heading", "productsKicker")}
+                  {textField("Products title", "productsTitle")}
+                  {textField("View all products button", "productsViewAll")}
+                </div>
+                <div className="form-grid homepage-color-grid">
+                  {colorField("Page background", "siteBackground")}
+                  {colorField("Header background", "headerBackground")}
+                  {colorField("Brand / button accent", "accentColor")}
+                  {colorField("Sale banner background", "dealBackground")}
+                  {colorField("Category tile background", "categoryTileBackground")}
+                </div>
+              </section>
+              <section className="admin-form-card">
+                <div className="admin-card-heading"><span className="section-kicker">FOOTER</span><h2>Footer content & colors</h2></div>
+                <div className="product-form homepage-field-grid">
+                  {textField("Shop description", "footerDescription", true)}
+                  {textField("Visit section title", "visitTitle")}
+                  {textField("Address", "address", true)}
+                  {textField("Contact section title", "contactTitle")}
+                  {textField("Shopping section title", "shoppingTitle")}
+                  {textField("Copyright line", "copyright")}
+                  {textField("Delivery / pickup note", "deliveryNote")}
+                </div>
+                <div className="form-grid homepage-color-grid">{colorField("Footer background", "footerBackground")}</div>
+              </section>
+              <button className="checkout-button homepage-save-button" type="submit" disabled={busy}>{busy ? "Saving homepage…" : "Save homepage changes"}</button>
+            </form>
+          )}
+          </>
         )}
       </main>
       <div className={`toast${toast ? " show" : ""}`} role="status" aria-live="polite">{toast}</div>
@@ -136,6 +230,7 @@ function AdminPanel({ token, products, productsError, productsLoading, busy, toa
 }
 
 function App() {
+  const [homepage, setHomepage] = useState(defaultHomepage);
   const [products, setProducts] = useState([]);
   const [productsError, setProductsError] = useState("");
   const [productsLoading, setProductsLoading] = useState(true);
@@ -144,9 +239,10 @@ function App() {
   const [cart, setCart] = useState(readSavedCart);
   const [panel, setPanel] = useState(null);
   const [quickProduct, setQuickProduct] = useState(null);
-  const [adminToken, setAdminToken] = useState(() => sessionStorage.getItem("vintuna-admin-token") || "");
   const [toast, setToast] = useState("");
+  const [adminToken, setAdminToken] = useState(() => sessionStorage.getItem("vintuna-admin-token") || "");
   const [adminBusy, setAdminBusy] = useState(false);
+  const [editingProduct, setEditingProduct] = useState(null);
   const [countdown, setCountdown] = useState(8 * 60 * 60 + 24 * 60 + 16);
   const isAdminRoute = window.location.pathname.replace(/\/+$/, "") === "/admin";
 
@@ -164,6 +260,20 @@ function App() {
     const product = productById.get(String(item.id));
     return total + (product ? product.price * item.quantity : 0);
   }, 0);
+
+  useEffect(() => {
+    let active = true;
+    fetch("/api/homepage")
+      .then(async response => {
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || "Could not load homepage settings.");
+        if (active) setHomepage({ ...defaultHomepage, ...data });
+      })
+      .catch(error => {
+        if (active) setToast(error.message);
+      });
+    return () => { active = false; };
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -238,6 +348,32 @@ function App() {
       .filter(item => item.quantity > 0));
   }
 
+  function sendOrder(event) {
+    event.preventDefault();
+    const formData = new FormData(event.currentTarget);
+    const lines = cart.flatMap(item => {
+      const product = productById.get(String(item.id));
+      return product ? [`• ${product.name} x${item.quantity} — ${money(product.price * item.quantity)}`] : [];
+    });
+    const message = [
+      `Hello ${homepage.shopName}, I would like to place an order:`,
+      "",
+      ...lines,
+      "",
+      `Total: ${money(cartTotal)}`,
+      `Name: ${formData.get("name")}`,
+      `Phone: ${formData.get("phone")}`,
+      `Address: ${formData.get("address")}`,
+      `Delivery: ${formData.get("delivery")}`
+    ].join("\n");
+    window.open(`https://wa.me/${homepage.phoneNumber.replace(/\D/g, "")}?text=${encodeURIComponent(message)}`, "_blank", "noopener,noreferrer");
+  }
+
+  function showQuickView(product) {
+    setQuickProduct(product);
+    setPanel("quick");
+  }
+
   async function submitAdminLogin(event) {
     event.preventDefault();
     setAdminBusy(true);
@@ -263,21 +399,83 @@ function App() {
   async function submitProduct(event) {
     event.preventDefault();
     const form = event.currentTarget;
-    const formData = new FormData(form);
-    const photo = formData.get("image");
-    if (!(photo instanceof File) || !photo.size) {
-      setToast("Choose a product photo.");
-      return;
-    }
-    if (photo.size > 3 * 1024 * 1024) {
-      setToast("Choose an image smaller than 3 MB.");
-      return;
-    }
-
     setAdminBusy(true);
     try {
-      const response = await fetch("/api/products", {
-        method: "POST",
+      const response = await fetch(editingProduct ? `/api/products/${editingProduct.id}` : "/api/products", {
+        method: editingProduct ? "PUT" : "POST",
+        headers: { Authorization: `Bearer ${adminToken}` },
+        body: new FormData(form)
+      });
+      const data = await response.json();
+      if (!response.ok) {
+        if (response.status === 401) {
+          sessionStorage.removeItem("vintuna-admin-token");
+          setAdminToken("");
+          setEditingProduct(null);
+        }
+        throw new Error(data.error || "Could not save product.");
+      }
+      setProducts(current => editingProduct
+        ? current.map(product => product.id === data.id ? data : product)
+        : [data, ...current]);
+      setEditingProduct(null);
+      form.reset();
+      setToast(editingProduct ? "Product updated" : "Product added");
+    } catch (error) {
+      setToast(error.message);
+    } finally {
+      setAdminBusy(false);
+    }
+  }
+
+  async function deleteProduct(product) {
+    if (!window.confirm(`Delete ${product.name}?`)) return;
+    setAdminBusy(true);
+    try {
+      const response = await fetch(`/api/products/${product.id}`, {
+        method: "DELETE",
+        headers: { Authorization: `Bearer ${adminToken}` }
+      });
+      if (!response.ok) {
+        const data = await response.json();
+        throw new Error(data.error || "Could not delete product.");
+      }
+      setProducts(current => current.filter(item => item.id !== product.id));
+      if (editingProduct?.id === product.id) setEditingProduct(null);
+      setToast("Product deleted");
+    } catch (error) {
+      setToast(error.message);
+    } finally {
+      setAdminBusy(false);
+    }
+  }
+
+  function logoutAdmin() {
+    sessionStorage.removeItem("vintuna-admin-token");
+    setAdminToken("");
+    setEditingProduct(null);
+  }
+
+  function changeHomepage(event) {
+    const { name, value } = event.target;
+    setHomepage(current => ({ ...current, [name]: value }));
+  }
+
+  async function submitHomepage(event) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const formData = new FormData(form);
+    for (const name of ["logoImage", "heroImage"]) {
+      const file = formData.get(name);
+      if (file instanceof File && file.size > 3 * 1024 * 1024) {
+        setToast("Choose images smaller than 3 MB.");
+        return;
+      }
+    }
+    setAdminBusy(true);
+    try {
+      const response = await fetch("/api/homepage", {
+        method: "PUT",
         headers: { Authorization: `Bearer ${adminToken}` },
         body: formData
       });
@@ -287,54 +485,15 @@ function App() {
           sessionStorage.removeItem("vintuna-admin-token");
           setAdminToken("");
         }
-        throw new Error(data.error || "Could not save product.");
+        throw new Error(data.error || "Could not save homepage settings.");
       }
-      setProducts(current => [data, ...current]);
-      form.reset();
-      setToast("Product saved online");
-      if (!isAdminRoute) {
-        setCategory(data.category);
-        setSearch("");
-        setPanel(null);
-        document.getElementById("productsTitle")?.scrollIntoView({ behavior: "smooth", block: "start" });
-      }
+      setHomepage({ ...defaultHomepage, ...data });
+      setToast("Homepage changes saved");
     } catch (error) {
       setToast(error.message);
     } finally {
       setAdminBusy(false);
     }
-  }
-
-  function sendOrder(event) {
-    event.preventDefault();
-    const formData = new FormData(event.currentTarget);
-    const lines = cart.flatMap(item => {
-      const product = productById.get(String(item.id));
-      return product ? [`• ${product.name} x${item.quantity} — ${money(product.price * item.quantity)}`] : [];
-    });
-    const message = [
-      "Hello Vintuna, I would like to place an order:",
-      "",
-      ...lines,
-      "",
-      `Total: ${money(cartTotal)}`,
-      `Name: ${formData.get("name")}`,
-      `Phone: ${formData.get("phone")}`,
-      `Address: ${formData.get("address")}`,
-      `Delivery: ${formData.get("delivery")}`
-    ].join("\n");
-    window.open(`https://wa.me/9779804348400?text=${encodeURIComponent(message)}`, "_blank", "noopener,noreferrer");
-  }
-
-  function showQuickView(product) {
-    setQuickProduct(product);
-    setPanel("quick");
-  }
-
-  function logoutAdmin() {
-    sessionStorage.removeItem("vintuna-admin-token");
-    setAdminToken("");
-    setToast("Admin signed out");
   }
 
   const timeParts = [
@@ -352,27 +511,44 @@ function App() {
         productsLoading={productsLoading}
         busy={adminBusy}
         toast={toast}
+        editing={editingProduct}
+        homepage={homepage}
+        onHomepageChange={changeHomepage}
+        onSaveHomepage={submitHomepage}
         onLogin={submitAdminLogin}
         onSaveProduct={submitProduct}
+        onEditProduct={setEditingProduct}
+        onDeleteProduct={deleteProduct}
+        onCancelEdit={() => setEditingProduct(null)}
         onLogout={logoutAdmin}
       />
     );
   }
 
   return (
-    <>
+    <div className="storefront" style={{
+      "--site-background": homepage.siteBackground,
+      "--header-background": homepage.headerBackground,
+      "--accent-color": homepage.accentColor,
+      "--hero-start": homepage.heroBackgroundStart,
+      "--hero-middle": homepage.heroBackgroundMiddle,
+      "--hero-end": homepage.heroBackgroundEnd,
+      "--deal-background": homepage.dealBackground,
+      "--category-tile-background": homepage.categoryTileBackground,
+      "--footer-background": homepage.footerBackground
+    }}>
       <div className="topbar">
         <div className="container topbar-inner">
-          <span className="topbar-location"><span aria-hidden="true">⌖</span> Itahari Purbaline, below Machhapuchchhre Bank</span>
-          <a href="tel:+9779804348400"><span aria-hidden="true">☎</span> +977 9804348400</a>
+          <span className="topbar-location"><span aria-hidden="true">⌖</span> {homepage.location}</span>
+          <a href={`tel:${homepage.phoneNumber.replace(/[^\d+]/g, "")}`}><span aria-hidden="true">☎</span> {homepage.phoneNumber}</a>
         </div>
       </div>
 
       <header className="header">
         <div className="container header-inner">
           <a className="brand" href="#" aria-label="Vintuna home">
-            <span className="brand-mark">V</span>
-            <span><strong>VINTUNA</strong><small>SMART PEOPLE SMART CHOICE</small></span>
+            <img className="brand-logo" src={homepage.logoUrl || "/vintuna-logo.jpg"} alt="" />
+            <span><strong>{homepage.shopName}</strong><small>{homepage.tagline}</small></span>
           </a>
           <form className="search" role="search" onSubmit={event => {
             event.preventDefault();
@@ -384,7 +560,7 @@ function App() {
             </select>
             <input
               type="search"
-              placeholder="Search in Vintuna"
+              placeholder={`Search in ${homepage.shopName}`}
               autoComplete="off"
               aria-label="Search products"
               value={search}
@@ -415,48 +591,50 @@ function App() {
       <main>
         <section className="hero container" aria-label="Promotions">
           <div className="hero-copy">
-            <span className="eyebrow">VINTUNA COLLECTION • 2026</span>
-            <h1>Made for your<br /><em>everyday style.</em></h1>
-            <p>Curated watches, sunglasses, beauty, bags and accessories at the right price.</p>
+            <span className="eyebrow">{homepage.heroEyebrow}</span>
+            <h1>{homepage.heroTitle}<br /><em>{homepage.heroAccent}</em></h1>
+            <p>{homepage.heroDescription}</p>
             <button className="primary-button" type="button" onClick={() => document.getElementById("productsTitle")?.scrollIntoView({ behavior: "smooth" })}>
-              Explore collection <span>→</span>
+              {homepage.heroCta} <span>→</span>
             </button>
           </div>
           <div className="hero-reference" aria-hidden="true">
-            <div className="reference-fallback">
-              <div className="fallback-bag"><span>V</span></div>
-              <div className="fallback-watch"><i /></div>
-              <div className="fallback-glasses"><i /><i /></div>
-            </div>
-            <span className="hero-price-tag">From <strong>रु 1,100</strong></span>
+            {homepage.heroArtUrl
+              ? <img className="homepage-hero-art" src={homepage.heroArtUrl} alt="" />
+              : <div className="reference-fallback">
+                <div className="fallback-bag"><span>{homepage.shopName.charAt(0) || "V"}</span></div>
+                <div className="fallback-watch"><i /></div>
+                <div className="fallback-glasses"><i /><i /></div>
+              </div>}
+            <span className="hero-price-tag">{homepage.heroPriceLabel} <strong>{homepage.heroPrice}</strong></span>
           </div>
         </section>
 
         <section className="deal-strip container">
           <div className="deal-title">
             <span className="deal-icon">ϟ</span>
-            <div><strong>Flash Sale</strong><small>Hot deals, limited time</small></div>
+            <div><strong>{homepage.dealTitle}</strong><small>{homepage.dealSubtitle}</small></div>
           </div>
           <div className="countdown" aria-label="Sale countdown">
             {timeParts.map((part, index) => (
               <span className="countdown-part" key={index}><b>{part}</b>{index < 2 && <i>:</i>}</span>
             ))}
           </div>
-          <button type="button" onClick={() => document.getElementById("productsTitle")?.scrollIntoView({ behavior: "smooth" })}>View all deals →</button>
+          <button type="button" onClick={() => document.getElementById("productsTitle")?.scrollIntoView({ behavior: "smooth" })}>{homepage.dealCta} →</button>
         </section>
 
         <section className="categories container" aria-labelledby="categoryTitle">
           <div className="section-heading">
-            <div><span className="section-kicker">EXPLORE</span><h2 id="categoryTitle">Shop by Category</h2></div>
+            <div><span className="section-kicker">{homepage.categoriesKicker}</span><h2 id="categoryTitle">{homepage.categoriesTitle}</h2></div>
             <div className="section-actions">
-              <button className="outline-button" type="button" onClick={() => window.open("https://wa.me/9779804348400?text=Hello%20Vintuna%2C%20I%20would%20like%20to%20share%20a%20product%20photo.", "_blank", "noopener,noreferrer")}>Send product photo</button>
+              <button className="outline-button" type="button" onClick={() => window.open(`https://wa.me/${homepage.phoneNumber.replace(/\D/g, "")}?text=${encodeURIComponent(`Hello ${homepage.shopName}, I would like to share a product photo.`)}`, "_blank", "noopener,noreferrer")}>Send product photo</button>
               <a className="outline-button admin-panel-link" href="/admin">Admin panel</a>
             </div>
           </div>
           <div className="category-grid">
             {categories.map(item => (
               <button type="button" className="category-card" key={item.name} onClick={() => chooseCategory(item.name)}>
-                <span className="category-icon" style={{ background: item.color }}>{item.icon}</span>
+                <span className="category-icon" style={{ background: homepage.categoryTileBackground }}>{item.icon}</span>
                 <strong>{item.name}</strong>
               </button>
             ))}
@@ -465,8 +643,8 @@ function App() {
 
         <section className="products-section container" aria-labelledby="productsTitle">
           <div className="section-heading">
-            <div><span className="section-kicker">JUST FOR YOU</span><h2 id="productsTitle">{category === "All" ? "Popular Products" : category}</h2></div>
-            <button className="outline-button" type="button" onClick={() => { setCategory("All"); setSearch(""); }}>View all products</button>
+            <div><span className="section-kicker">{homepage.productsKicker}</span><h2 id="productsTitle">{category === "All" ? homepage.productsTitle : category}</h2></div>
+            <button className="outline-button" type="button" onClick={() => { setCategory("All"); setSearch(""); }}>{homepage.productsViewAll}</button>
           </div>
           {productsLoading && <p className="loading-message" role="status">Loading products…</p>}
           {productsError && (
@@ -509,29 +687,29 @@ function App() {
         <div className="container footer-grid">
           <div className="footer-brand">
             <a className="brand light" href="#">
-              <span className="brand-mark">V</span>
-              <span><strong>VINTUNA</strong><small>SMART PEOPLE SMART CHOICE</small></span>
+              <img className="brand-logo" src={homepage.logoUrl || "/vintuna-logo.jpg"} alt="" />
+              <span><strong>{homepage.shopName}</strong><small>{homepage.tagline}</small></span>
             </a>
-            <p>Your neighborhood destination for everyday style and beauty.</p>
+            <p>{homepage.footerDescription}</p>
           </div>
           <div>
-            <h3>Visit us</h3>
-            <p>Itahari Purbaline,<br />right below Machhapuchchhre Bank,<br />Sunsari, Koshi Province, Nepal</p>
-            <a className="directions" href="https://www.google.com/maps/search/?api=1&query=Machhapuchchhre+Bank+Itahari+Purbaline" target="_blank" rel="noreferrer">Get directions ↗</a>
+            <h3>{homepage.visitTitle}</h3>
+            <p className="homepage-address">{homepage.address}</p>
+            <a className="directions" href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(homepage.address)}`} target="_blank" rel="noreferrer">Get directions ↗</a>
           </div>
           <div>
-            <h3>Contact</h3>
-            <p><a href="tel:+9779804348400">+977 9804348400</a></p>
-            <p><a href="https://wa.me/9779804348400" target="_blank" rel="noreferrer">Chat on WhatsApp</a></p>
+            <h3>{homepage.contactTitle}</h3>
+            <p><a href={`tel:${homepage.phoneNumber.replace(/[^\d+]/g, "")}`}>{homepage.phoneNumber}</a></p>
+            <p><a href={`https://wa.me/${homepage.phoneNumber.replace(/\D/g, "")}`} target="_blank" rel="noreferrer">Chat on WhatsApp</a></p>
           </div>
           <div>
-            <h3>Shopping</h3>
+            <h3>{homepage.shoppingTitle}</h3>
             {categories.slice(0, 4).map(item => (
               <button type="button" key={item.name} onClick={() => chooseCategory(item.name)}>{item.name === "Purses" ? "Bags" : item.name}</button>
             ))}
           </div>
         </div>
-        <div className="footer-bottom"><div className="container"><span>© 2026 Vintuna. All rights reserved.</span><span>Cash on Delivery • In-store Pickup</span></div></div>
+        <div className="footer-bottom"><div className="container"><span>{homepage.copyright}</span><span>{homepage.deliveryNote}</span></div></div>
       </footer>
 
       <div className={`overlay${panel ? " active" : ""}`} onClick={() => setPanel(null)} aria-hidden="true" />
@@ -579,7 +757,7 @@ function App() {
               <span className="product-category">{quickProduct.category}</span>
               <h2>{quickProduct.name}</h2>
               <div className="rating">{quickProduct.rating ? <>★★★★★ <span>{quickProduct.rating} ({quickProduct.reviews} reviews)</span></> : <span>New product</span>}</div>
-              <p>A thoughtfully selected Vintuna favorite, made for everyday style and dependable use.</p>
+              <p>{quickProduct.description || "A thoughtfully selected Vintuna favorite, made for everyday style and dependable use."}</p>
               <div className="quick-price">{money(quickProduct.price)}</div>
               {quickProduct.oldPrice && <del className="quick-old-price">{money(quickProduct.oldPrice)}</del>}
               <button type="button" className="add-button" onClick={() => addToCart(quickProduct.id)}>Add to Cart</button>
@@ -608,7 +786,7 @@ function App() {
       </section>
 
       <div className={`toast${toast ? " show" : ""}`} role="status" aria-live="polite">{toast}</div>
-    </>
+    </div>
   );
 }
 
