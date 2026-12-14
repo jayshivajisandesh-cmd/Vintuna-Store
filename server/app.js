@@ -1,5 +1,7 @@
-import "dotenv/config";
 import crypto from "node:crypto";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import dotenv from "dotenv";
 import express from "express";
 import rateLimit from "express-rate-limit";
 import jwt from "jsonwebtoken";
@@ -8,6 +10,8 @@ import { v2 as cloudinary } from "cloudinary";
 import { defaultHomepage } from "../shared/default-homepage.js";
 import { getHomepage, saveHomepage } from "./homepage-store.js";
 import { deleteProduct, getProducts, saveProduct } from "./product-store.js";
+
+dotenv.config({ path: path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../.env") });
 
 const app = express();
 const router = express.Router();
