@@ -45,6 +45,34 @@ function ProductImage({ product, className = "" }) {
   );
 }
 
+function ProductGallery({ product }) {
+  const [selectedImage, setSelectedImage] = useState("");
+  const imageUrls = Array.isArray(product.imageUrls)
+    ? product.imageUrls.filter(Boolean)
+    : (product.imageUrl ? [product.imageUrl] : []);
+  const mainImage = selectedImage || imageUrls[0] || fallbackImage(product);
+  return (
+    <div className="quick-gallery">
+      <img src={mainImage} alt={product.name} />
+      {imageUrls.length > 1 && (
+        <div className="quick-gallery-thumbnails" aria-label="Product photos">
+          {imageUrls.map((imageUrl, index) => (
+            <button
+              type="button"
+              key={imageUrl}
+              className={mainImage === imageUrl ? "active" : ""}
+              onClick={() => setSelectedImage(imageUrl)}
+              aria-label={`View photo ${index + 1}`}
+            >
+              <img src={imageUrl} alt="" />
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 function AdminPanel({ token, products, productsError, productsLoading, busy, toast, editing, homepage, onHomepageChange, onSaveHomepage, onLogin, onSaveProduct, onEditProduct, onDeleteProduct, onCancelEdit, onLogout }) {
   const [adminSection, setAdminSection] = useState("products");
   const textField = (label, name, multiline = false) => (
@@ -110,9 +138,23 @@ function AdminPanel({ token, products, productsError, productsLoading, busy, toa
                 </div>
                 <div className="form-grid">
                   <label>Original price (रु)<input name="oldPrice" type="number" min="1" step="1" defaultValue={editing?.oldPrice || ""} /></label>
-                  <label>Product color<input name="color" type="color" defaultValue={/^#[0-9a-f]{6}$/i.test(editing?.color || "") ? editing.color : "#d5bbb0"} /></label>
+                  <label>Fallback product color<input name="color" type="color" defaultValue={/^#[0-9a-f]{6}$/i.test(editing?.color || "") ? editing.color : "#d5bbb0"} /></label>
                 </div>
-                <label>Product photo<input name="image" type="file" accept="image/*" required={!editing} /></label>
+                <label>
+                  Available colors
+                  <input name="colors" placeholder="Red, Blue, Black" defaultValue={Array.isArray(editing?.colors) ? editing.colors.join(", ") : ""} />
+                </label>
+                <label>
+                  Product photos (choose up to 5)
+                  <input name="images" type="file" accept="image/*" multiple required={!editing} />
+                </label>
+                {editing?.imageUrls?.length > 0 && (
+                  <div className="admin-existing-photos">
+                    {editing.imageUrls.map((imageUrl, index) => (
+                      <img key={imageUrl} src={imageUrl} alt={`Existing product photo ${index + 1}`} />
+                    ))}
+                  </div>
+                )}
                 <button className="checkout-button" type="submit" disabled={busy}>{busy ? "Saving…" : editing ? "Save changes" : "Add product"}</button>
                 {editing && <button className="outline-button" type="button" onClick={onCancelEdit}>Cancel edit</button>}
               </form>
@@ -399,6 +441,16 @@ function App() {
   async function submitProduct(event) {
     event.preventDefault();
     const form = event.currentTarget;
+    const formData = new FormData(form);
+    const imageFiles = formData.getAll("images").filter(file => file instanceof File && file.size > 0);
+    if (imageFiles.length > 5) {
+      setToast("Choose at most 5 product photos.");
+      return;
+    }
+    if (imageFiles.some(file => file.size > 3 * 1024 * 1024)) {
+      setToast("Choose images smaller than 3 MB each.");
+      return;
+    }
     setAdminBusy(true);
     try {
       const response = await fetch(editingProduct ? `/api/products/${editingProduct.id}` : "/api/products", {
@@ -752,12 +804,20 @@ function App() {
         <button type="button" className="modal-close" onClick={() => setPanel(null)} aria-label="Close">×</button>
         {quickProduct && (
           <div className="quick-view-grid">
-            <ProductImage product={quickProduct} />
+            <ProductGallery key={quickProduct.id} product={quickProduct} />
             <div className="quick-details">
               <span className="product-category">{quickProduct.category}</span>
               <h2>{quickProduct.name}</h2>
               <div className="rating">{quickProduct.rating ? <>★★★★★ <span>{quickProduct.rating} ({quickProduct.reviews} reviews)</span></> : <span>New product</span>}</div>
               <p>{quickProduct.description || "A thoughtfully selected Vintuna favorite, made for everyday style and dependable use."}</p>
+              {quickProduct.colors?.length > 0 && (
+                <div className="quick-colors" aria-label="Available colors">
+                  <span>Available colors</span>
+                  <div>
+                    {quickProduct.colors.map(color => <span key={color}>{color}</span>)}
+                  </div>
+                </div>
+              )}
               <div className="quick-price">{money(quickProduct.price)}</div>
               {quickProduct.oldPrice && <del className="quick-old-price">{money(quickProduct.oldPrice)}</del>}
               <button type="button" className="add-button" onClick={() => addToCart(quickProduct.id)}>Add to Cart</button>

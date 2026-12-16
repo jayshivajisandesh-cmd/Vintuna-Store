@@ -17,7 +17,7 @@ const app = express();
 const router = express.Router();
 const upload = multer({
   storage: multer.memoryStorage(),
-  limits: { fileSize: 3 * 1024 * 1024, files: 2 },
+  limits: { fileSize: 3 * 1024 * 1024, files: 5 },
   fileFilter: (_request, file, callback) => {
     if (!file.mimetype.startsWith("image/")) {
       const error = new Error("Choose an image file.");
@@ -38,6 +38,9 @@ app.use((request, _response, next) => {
 });
 
 function publicProduct(product) {
+  const imageUrls = Array.isArray(product.imageUrls)
+    ? product.imageUrls.filter(Boolean)
+    : (product.imageUrl ? [product.imageUrl] : []);
   return {
     id: product.publicId,
     name: product.name,
@@ -48,7 +51,9 @@ function publicProduct(product) {
     rating: product.rating || 0,
     reviews: product.reviews || 0,
     badge: product.badge || "",
-    imageUrl: product.imageUrl || "",
+    imageUrl: imageUrls[0] || "",
+    imageUrls,
+    colors: Array.isArray(product.colors) ? product.colors : [],
     color: product.color || "#d5bbb0",
     icon: product.icon || "✦"
   };
@@ -139,6 +144,11 @@ function validateProduct(body, existing = null) {
   const price = Number(body.price ?? existing?.price);
   const oldPrice = body.oldPrice ? Number(body.oldPrice) : (existing?.oldPrice ?? null);
   const color = String(body.color || existing?.color || "#d5bbb0");
+  const colors = String(body.colors ?? existing?.colors?.join(", ") ?? "")
+    .split(",")
+    .map(value => value.trim())
+    .filter(Boolean)
+    .slice(0, 12);
   const allowedCategories = ["Watches", "Eyewear", "Cosmetics", "Purses", "Belts", "Jewelry", "Combo Packs"];
 
   if (!name || name.length > 80) return { error: "Enter a product name with at most 80 characters." };
@@ -149,7 +159,8 @@ function validateProduct(body, existing = null) {
     return { error: "Original price must be greater than the sale price." };
   }
   if (!/^#[0-9a-f]{6}$/i.test(color)) return { error: "Choose a valid six-digit hex color." };
-  return { value: { name, category, description, price, oldPrice, color } };
+  if (colors.length > 12) return { error: "Choose at most 12 available colors." };
+  return { value: { name, category, description, price, oldPrice, color, colors } };
 }
 
 const loginLimiter = rateLimit({
@@ -226,18 +237,19 @@ router.put("/homepage", requireAdmin, upload.fields([
   }
 });
 
-router.post("/products", requireAdmin, upload.single("image"), async (request, response, next) => {
+router.post("/products", requireAdmin, upload.array("images", 5), async (request, response, next) => {
   try {
     const validation = validateProduct(request.body);
     if (validation.error) {
       response.status(400).json({ error: validation.error });
       return;
     }
-    if (!request.file) {
-      response.status(400).json({ error: "Choose a product photo." });
+    if (!request.files?.length) {
+      response.status(400).json({ error: "Choose at least one product photo." });
       return;
     }
-    const imageUrl = await uploadProductImage(request.file);
+    const imageUrls = await Promise.all(request.files.map(file => uploadProductImage(file)));
+    const imageUrl = imageUrls[0];
     const oldPrice = validation.value.oldPrice;
     const discount = oldPrice ? Math.round((oldPrice - validation.value.price) / oldPrice * 100) : 0;
     const product = {
@@ -247,6 +259,7 @@ router.post("/products", requireAdmin, upload.single("image"), async (request, r
       reviews: 0,
       badge: discount > 0 ? `-${discount}%` : "",
       imageUrl,
+      imageUrls,
       icon: "✦",
       position: Date.now()
     };
@@ -257,7 +270,7 @@ router.post("/products", requireAdmin, upload.single("image"), async (request, r
   }
 });
 
-router.put("/products/:id", requireAdmin, upload.single("image"), async (request, response, next) => {
+router.put("/products/:id", requireAdmin, upload.array("images", 5), async (request, response, next) => {
   try {
     const products = await getProducts();
     const existing = products.find(item => item.publicId === request.params.id);
@@ -272,11 +285,19 @@ router.put("/products/:id", requireAdmin, upload.single("image"), async (request
     }
     const oldPrice = validation.value.oldPrice;
     const discount = oldPrice ? Math.round((oldPrice - validation.value.price) / oldPrice * 100) : 0;
+    const newImageUrls = request.files?.length
+      ? await Promise.all(request.files.map(file => uploadProductImage(file)))
+      : null;
+    const existingImageUrls = Array.isArray(existing.imageUrls)
+      ? existing.imageUrls.filter(Boolean)
+      : (existing.imageUrl ? [existing.imageUrl] : []);
+    const imageUrls = newImageUrls || existingImageUrls;
     const product = {
       ...existing,
       ...validation.value,
       badge: discount > 0 ? `-${discount}%` : "",
-      imageUrl: request.file ? await uploadProductImage(request.file) : existing.imageUrl
+      imageUrl: imageUrls[0] || "",
+      imageUrls
     };
     await saveProduct(product);
     response.json(publicProduct(product));
