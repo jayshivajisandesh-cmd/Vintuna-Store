@@ -87,9 +87,12 @@ function hasCloudinaryConfig() {
 
 async function uploadImage(file, folder) {
   if (!hasCloudinaryConfig()) {
-    const error = new Error("Cloudinary is not configured on the server.");
-    error.status = 503;
-    throw error;
+    if (file.size > 3 * 1024 * 1024) {
+      const error = new Error("Choose an image smaller than 3 MB.");
+      error.status = 400;
+      throw error;
+    }
+    return `data:${file.mimetype};base64,${file.buffer.toString("base64")}`;
   }
   cloudinary.config({
     cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
