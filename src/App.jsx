@@ -1,17 +1,20 @@
 import { useEffect, useMemo, useState } from "react";
 import { defaultHomepage } from "../shared/default-homepage.js";
 
-// Checkout settings: update these values to match your shop and payment accounts.
-const ESEWA_QR = ""; // Paste your eSewa QR data URI here, or use a public image path such as "/esewa-qr.png".
+// Checkout settings: change these values when your shop's payment details change.
 const SHOP_CONFIG = {
-  whatsappNumber: "9779804348400", // International digits only; do not include "+".
-  esewaNumber: "98XXXXXXXX", // Replace with the Vintuna eSewa number.
-  esewaAccountName: "Vintuna",
-  deliveryCharge: 0, // Amount in Nepali rupees (NPR).
+  whatsappNumber: "9779804348400", // WhatsApp number with country code; digits only.
+  esewaNumber: "9804348400", // Vintuna eSewa number.
+  esewaAccountName: "Shyam Mobile Center",
+  esewaQrImage: "esewa-qr.png", // Keep this image beside index.html.
+  deliveryCharges: { sunsari: 100, outsideSunsari: 150 }, // Amounts in Nepali rupees.
+  deliveryAreas: [
+    { id: "sunsari", label: "Sunsari bhitra" },
+    { id: "outsideSunsari", label: "Sunsari bahira" }
+  ],
   paymentMethods: [
-    { id: "esewa", label: "eSewa (QR)" },
     { id: "cod", label: "Cash on Delivery" },
-    { id: "bank", label: "Khalti / Bank transfer" }
+    { id: "esewa", label: "eSewa (QR)" }
   ]
 };
 
@@ -121,23 +124,27 @@ function LiveWatch({ artworkUrl }) {
   );
 }
 
-function ProductGallery({ product }) {
-  const [selectedImage, setSelectedImage] = useState("");
+function ProductGallery({ product, selectedIndex, onSelectImage }) {
   const imageUrls = Array.isArray(product.imageUrls)
     ? product.imageUrls.filter(Boolean)
     : (product.imageUrl ? [product.imageUrl] : []);
-  const mainImage = selectedImage || imageUrls[0] || fallbackImage(product);
+  const activeIndex = imageUrls.length ? Math.min(selectedIndex, imageUrls.length - 1) : -1;
+  const mainImage = imageUrls[activeIndex] || fallbackImage(product);
+  const colorsMatchPhotos = Array.isArray(product.colors) && product.colors.length === imageUrls.length;
   return (
     <div className="quick-gallery">
-      <img src={mainImage} alt={product.name} />
+      <img
+        src={mainImage}
+        alt={colorsMatchPhotos && product.colors[activeIndex] ? `${product.name} in ${product.colors[activeIndex]}` : product.name}
+      />
       {imageUrls.length > 1 && (
         <div className="quick-gallery-thumbnails" aria-label="Product photos">
           {imageUrls.map((imageUrl, index) => (
             <button
               type="button"
-              key={imageUrl}
-              className={mainImage === imageUrl ? "active" : ""}
-              onClick={() => setSelectedImage(imageUrl)}
+              key={`${imageUrl}-${index}`}
+              className={activeIndex === index ? "active" : ""}
+              onClick={() => onSelectImage(index)}
               aria-label={`View photo ${index + 1}`}
             >
               <img src={imageUrl} alt="" />
@@ -219,10 +226,12 @@ function AdminPanel({ token, products, productsError, productsLoading, busy, toa
                 <label>
                   Available colors
                   <input name="colors" placeholder="Red, Blue, Black" defaultValue={Array.isArray(editing?.colors) ? editing.colors.join(", ") : ""} />
+                  <small className="admin-help-text">Color ko naam ra product photos eutai order ma rakhnu hos, euta color ko euta photo.</small>
                 </label>
                 <label>
                   Product photos (choose up to 5)
                   <input name="images" type="file" accept="image/*" multiple required={!editing} />
+                  <small className="admin-help-text">Pahilo photo pahilo color sanga, dosro photo dosro color sanga match huncha.</small>
                 </label>
                 {editing?.imageUrls?.length > 0 && (
                   <div className="admin-existing-photos">
@@ -356,13 +365,16 @@ function App() {
   const [search, setSearch] = useState(() => localStorage.getItem("vintuna-search") || "");
   const [cart, setCart] = useState(readSavedCart);
   const [panel, setPanel] = useState(null);
+  const [deliveryArea, setDeliveryArea] = useState("sunsari");
   const [paymentMethod, setPaymentMethod] = useState("cod");
   const [esewaPaid, setEsewaPaid] = useState(false);
+  const [esewaQrError, setEsewaQrError] = useState(false);
   const [checkoutErrors, setCheckoutErrors] = useState({});
   const [orderConfirmation, setOrderConfirmation] = useState("");
   const [copyError, setCopyError] = useState("");
   const [pendingDeleteProduct, setPendingDeleteProduct] = useState(null);
   const [quickProduct, setQuickProduct] = useState(null);
+  const [quickImageIndex, setQuickImageIndex] = useState(0);
   const [toast, setToast] = useState("");
   const [adminToken, setAdminToken] = useState(() => sessionStorage.getItem("vintuna-admin-token") || "");
   const [adminBusy, setAdminBusy] = useState(false);
@@ -384,7 +396,12 @@ function App() {
     const product = productById.get(String(item.id));
     return total + (product ? product.price * item.quantity : 0);
   }, 0);
-  const cartTotal = cartSubtotal + SHOP_CONFIG.deliveryCharge;
+  const deliveryCharge = SHOP_CONFIG.deliveryCharges[deliveryArea];
+  const cartTotal = cartSubtotal + deliveryCharge;
+  const quickPhotoCount = quickProduct
+    ? (Array.isArray(quickProduct.imageUrls) ? quickProduct.imageUrls.filter(Boolean).length : (quickProduct.imageUrl ? 1 : 0))
+    : 0;
+  const quickColorsMatchPhotos = Boolean(quickProduct?.colors?.length && quickProduct.colors.length === quickPhotoCount);
 
   useEffect(() => {
     let active = true;
@@ -485,7 +502,18 @@ function App() {
     setCheckoutErrors({});
     setCopyError("");
     setEsewaPaid(false);
+    if (deliveryArea === "outsideSunsari") setPaymentMethod("esewa");
     setPanel("checkout");
+  }
+
+  function changeDeliveryArea(area) {
+    setDeliveryArea(area);
+    setCheckoutErrors(current => ({ ...current, deliveryArea: "" }));
+    if (area === "outsideSunsari") {
+      setPaymentMethod("esewa");
+      setEsewaPaid(false);
+      setCheckoutErrors(current => ({ ...current, deliveryArea: "", payment: "" }));
+    }
   }
 
   function clearCheckoutError(field) {
@@ -496,7 +524,7 @@ function App() {
     try {
       await navigator.clipboard.writeText(SHOP_CONFIG.esewaNumber);
       setCopyError("");
-      setToast("eSewa number copied.");
+      setToast("Number copy bhayo.");
     } catch {
       setCopyError("Copy did not work. Please copy the number manually.");
     }
@@ -510,12 +538,14 @@ function App() {
     const address = String(formData.get("address") || "").trim();
     const note = String(formData.get("note") || "").trim();
     const phoneDigits = phone.replace(/\D/g, "");
+    const deliveryAreaLabel = SHOP_CONFIG.deliveryAreas.find(area => area.id === deliveryArea)?.label || deliveryArea;
     const errors = {};
-    if (name.length < 2) errors.fullName = "Please enter your full name.";
-    if (phoneDigits.length < 7 || phoneDigits.length > 15) errors.phone = "Enter a valid phone number (7–15 digits).";
-    if (address.length < 5) errors.address = "Please enter a complete delivery address.";
-    if (!cart.length) errors.form = "Your cart is empty. Add a product before checkout.";
-    if (paymentMethod === "esewa" && !esewaPaid) errors.payment = "Tick the box to confirm you have paid with eSewa.";
+    if (name.length < 2) errors.fullName = "Kripaya pura naam lekhnu hos.";
+    if (phoneDigits.length !== 9 && phoneDigits.length !== 10) errors.phone = "Phone number 9 wa 10 digits ko hunuparchha.";
+    if (address.length < 5) errors.address = "Kripaya pura delivery address lekhnu hos.";
+    if (!deliveryArea) errors.deliveryArea = "Delivery area chhannuhos.";
+    if (!cart.length) errors.form = "Cart khali chha. Pahila product thapnuhos.";
+    if (paymentMethod === "esewa" && !esewaPaid) errors.payment = "Order pathauna agadi eSewa payment gareko confirm garnuhos.";
     setCheckoutErrors(errors);
     if (Object.keys(errors).length) return;
 
@@ -532,14 +562,14 @@ function App() {
       ...lines,
       "",
       `Subtotal: ${rupees(cartSubtotal)}`,
-      `Delivery charge: ${rupees(SHOP_CONFIG.deliveryCharge)}`,
+      `Delivery charge: ${deliveryAreaLabel} — ${rupees(deliveryCharge)}`,
       `Total: ${rupees(cartTotal)}`,
       `Name: ${name}`,
       `Phone: ${phone}`,
       `Address: ${address}`,
       `Payment method: ${selectedMethod?.label || paymentMethod}`,
       ...(note ? [`Note: ${note}`] : []),
-      ...(paymentMethod === "esewa" || paymentMethod === "bank" ? ["Payment screenshot pathaunchhu"] : [])
+      ...(paymentMethod === "esewa" ? ["eSewa (screenshot pathaunchhu)"] : [])
     ].join("\n");
     const whatsappWindow = window.open(
       `https://wa.me/${SHOP_CONFIG.whatsappNumber}?text=${encodeURIComponent(message)}`,
@@ -553,12 +583,13 @@ function App() {
     setCart([]);
     setEsewaPaid(false);
     setCheckoutErrors({});
-    setOrderConfirmation("WhatsApp opened with your order. Tap Send there to complete it.");
+    setOrderConfirmation("Dhanyabad! Tapai ko order WhatsApp ma pugyo.");
     setPanel("cart");
   }
 
   function showQuickView(product) {
     setQuickProduct(product);
+    setQuickImageIndex(0);
     setPanel("quick");
   }
 
@@ -870,7 +901,7 @@ function App() {
                         {product.badge && <span className="discount">{product.badge}</span>}
                       </div>
                       <div className="card-actions">
-                        <button type="button" className="add-button" onClick={() => addToCart(product.id)}>Add to Cart</button>
+                        <button type="button" className="add-button" onClick={() => addToCart(product.id)}>Cart ma thapne</button>
                         <a className="whatsapp-button" href={productWhatsAppUrl(product)} target="_blank" rel="noopener noreferrer" aria-label={`Ask about ${product.name} on WhatsApp`}>WhatsApp</a>
                       </div>
                     </div>
@@ -945,7 +976,7 @@ function App() {
         {panel === "checkout" ? (
           <form className="drawer-checkout" onSubmit={sendOrder} noValidate>
             <div className="checkout-form-scroll">
-              <p className="checkout-intro">Order details · Pay securely using your preferred method.</p>
+              <p className="checkout-intro">Order details · Delivery ra payment ko jankari bharna hos.</p>
               {checkoutErrors.form && <p className="field-error" role="alert">{checkoutErrors.form}</p>}
               <label htmlFor="checkout-full-name">Full name
                 <input id="checkout-full-name" name="fullName" autoComplete="name" aria-invalid={Boolean(checkoutErrors.fullName)} aria-describedby={checkoutErrors.fullName ? "checkout-name-error" : undefined} onChange={() => clearCheckoutError("fullName")} />
@@ -959,6 +990,26 @@ function App() {
                 <textarea id="checkout-address" name="address" rows="3" autoComplete="street-address" placeholder="House / area / municipality" aria-invalid={Boolean(checkoutErrors.address)} aria-describedby={checkoutErrors.address ? "checkout-address-error" : undefined} onChange={() => clearCheckoutError("address")} />
               </label>
               {checkoutErrors.address && <p id="checkout-address-error" className="field-error" role="alert">{checkoutErrors.address}</p>}
+              <label htmlFor="checkout-delivery-area">Delivery kaha?
+                <select
+                  id="checkout-delivery-area"
+                  name="deliveryArea"
+                  value={deliveryArea}
+                  aria-invalid={Boolean(checkoutErrors.deliveryArea)}
+                  aria-describedby={checkoutErrors.deliveryArea ? "checkout-delivery-error" : undefined}
+                  onChange={event => changeDeliveryArea(event.target.value)}
+                >
+                  {SHOP_CONFIG.deliveryAreas.map(area => (
+                    <option key={area.id} value={area.id}>
+                      {area.label} — {rupees(SHOP_CONFIG.deliveryCharges[area.id])}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              {checkoutErrors.deliveryArea && <p id="checkout-delivery-error" className="field-error" role="alert">{checkoutErrors.deliveryArea}</p>}
+              {deliveryArea === "outsideSunsari" && (
+                <p className="delivery-notice" role="status">Sunsari bahira ma Cash on Delivery chhaina. eSewa le payment garnuhos.</p>
+              )}
               <label htmlFor="checkout-note">Note (optional)
                 <textarea id="checkout-note" name="note" rows="2" placeholder="Any delivery instructions?" />
               </label>
@@ -966,12 +1017,13 @@ function App() {
               <fieldset className="payment-methods">
                 <legend>Payment method</legend>
                 {SHOP_CONFIG.paymentMethods.map(method => (
-                  <label className={`radio-card payment-option${paymentMethod === method.id ? " selected" : ""}`} key={method.id}>
+                  <label className={`radio-card payment-option${paymentMethod === method.id ? " selected" : ""}${method.id === "cod" && deliveryArea !== "sunsari" ? " disabled" : ""}`} key={method.id}>
                     <input
                       type="radio"
                       name="paymentMethod"
                       value={method.id}
                       checked={paymentMethod === method.id}
+                      disabled={method.id === "cod" && deliveryArea !== "sunsari"}
                       onChange={() => {
                         setPaymentMethod(method.id);
                         setEsewaPaid(false);
@@ -991,9 +1043,9 @@ function App() {
                 <div className="payment-details">
                   <div className="esewa-payment-row">
                     <div className="esewa-qr-box">
-                      {ESEWA_QR
-                        ? <img src={ESEWA_QR} alt="Vintuna eSewa QR code" />
-                        : <div className="qr-placeholder" role="img" aria-label="eSewa QR placeholder"><strong>QR</strong><small>Add your QR image</small></div>}
+                      {esewaQrError
+                        ? <p className="qr-load-error">QR load bhayena. esewa-qr.png lai index.html ko same folder ma rakhnuhos.</p>
+                        : <img src={SHOP_CONFIG.esewaQrImage} alt="Vintuna eSewa QR code" onError={() => setEsewaQrError(true)} />}
                     </div>
                     <div className="payment-account">
                       <span>eSewa number</span>
@@ -1001,7 +1053,7 @@ function App() {
                       <span>Account name</span>
                       <strong>{SHOP_CONFIG.esewaAccountName}</strong>
                       <div className="payment-amount">{rupees(cartTotal)}</div>
-                      <button className="copy-number" type="button" onClick={copyEsewaNumber}>Copy number</button>
+                      <button className="copy-number" type="button" onClick={copyEsewaNumber}>Number copy</button>
                       {copyError && <p className="field-error" role="status">{copyError}</p>}
                     </div>
                   </div>
@@ -1011,7 +1063,7 @@ function App() {
                       setEsewaPaid(event.target.checked);
                       if (event.target.checked) clearCheckoutError("payment");
                     }} />
-                    <span>I have paid the amount shown above.</span>
+                    <span>Maile payment gari sakeko chhu</span>
                   </label>
                   {checkoutErrors.payment && <p className="field-error" role="alert">{checkoutErrors.payment}</p>}
                 </div>
@@ -1024,22 +1076,15 @@ function App() {
                 </div>
               )}
 
-              {paymentMethod === "bank" && (
-                <div className="payment-details cash-details">
-                  <p>Contact Vintuna on WhatsApp for Khalti / bank transfer details. Payment ko screenshot WhatsApp ma pathaunuhos.</p>
-                  <strong>{rupees(cartTotal)}</strong>
-                </div>
-              )}
-
               <div className="checkout-breakdown">
                 <div><span>Subtotal</span><strong>{rupees(cartSubtotal)}</strong></div>
-                <div><span>Delivery charge</span><strong>{rupees(SHOP_CONFIG.deliveryCharge)}</strong></div>
+                <div><span>Delivery ({SHOP_CONFIG.deliveryAreas.find(area => area.id === deliveryArea)?.label})</span><strong>{rupees(deliveryCharge)}</strong></div>
                 <div className="checkout-grand-total"><span>Total to pay</span><strong>{rupees(cartTotal)}</strong></div>
               </div>
             </div>
             <div className="checkout-form-footer">
               <button className="checkout-button order-button" type="submit" disabled={!cartCount || (paymentMethod === "esewa" && !esewaPaid)}>WhatsApp ma order pathaune</button>
-              {paymentMethod === "esewa" && !esewaPaid && <small className="order-disabled-note">Tick “I have paid” to enable your order.</small>}
+              {paymentMethod === "esewa" && !esewaPaid && <small className="order-disabled-note">Order pathauna agadi “Maile payment gari sakeko chhu” tick garnuhos.</small>}
             </div>
           </form>
         ) : (
@@ -1080,7 +1125,7 @@ function App() {
             {cart.length > 0 && (
               <div className="cart-footer">
                 <div className="subtotal"><span>Subtotal</span><strong>{rupees(cartSubtotal)}</strong></div>
-                <div className="subtotal"><span>Delivery charge</span><strong>{rupees(SHOP_CONFIG.deliveryCharge)}</strong></div>
+                <div className="subtotal"><span>Delivery ({SHOP_CONFIG.deliveryAreas.find(area => area.id === deliveryArea)?.label})</span><strong>{rupees(deliveryCharge)}</strong></div>
                 <div className="subtotal cart-grand-total"><span>Total</span><strong>{rupees(cartTotal)}</strong></div>
                 <button className="checkout-button" type="button" onClick={openCheckout}>Proceed to Checkout</button>
               </div>
@@ -1093,7 +1138,12 @@ function App() {
         <button type="button" className="modal-close" onClick={() => setPanel(null)} aria-label="Close">×</button>
         {quickProduct && (
           <div className="quick-view-grid">
-            <ProductGallery key={quickProduct.id} product={quickProduct} />
+            <ProductGallery
+              key={quickProduct.id}
+              product={quickProduct}
+              selectedIndex={quickImageIndex}
+              onSelectImage={setQuickImageIndex}
+            />
             <div className="quick-details">
               <span className="product-category">{quickProduct.category}</span>
               <h2>{quickProduct.name}</h2>
@@ -1103,13 +1153,25 @@ function App() {
                 <div className="quick-colors" aria-label="Available colors">
                   <span>Available colors</span>
                   <div>
-                    {quickProduct.colors.map(color => <span key={color}>{color}</span>)}
+                    {quickProduct.colors.map((color, index) => {
+                      return quickColorsMatchPhotos ? (
+                        <button
+                          type="button"
+                          key={`${color}-${index}`}
+                          className={quickImageIndex === index ? "active" : ""}
+                          aria-pressed={quickImageIndex === index}
+                          onClick={() => setQuickImageIndex(index)}
+                        >
+                          {color}
+                        </button>
+                      ) : <span key={`${color}-${index}`}>{color}</span>;
+                    })}
                   </div>
                 </div>
               )}
               <div className="quick-price">{money(quickProduct.price)}</div>
               {quickProduct.oldPrice && <del className="quick-old-price">{money(quickProduct.oldPrice)}</del>}
-              <button type="button" className="add-button" onClick={() => addToCart(quickProduct.id)}>Add to Cart</button>
+              <button type="button" className="add-button" onClick={() => addToCart(quickProduct.id)}>Cart ma thapne</button>
             </div>
           </div>
         )}
