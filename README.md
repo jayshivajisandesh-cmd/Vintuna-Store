@@ -38,6 +38,6 @@ Vintuna is a React storefront backed by an Express API. Products are stored in `
 2. Add `ADMIN_PASSWORD`, `JWT_SECRET`, and the three Cloudinary environment variables in Vercel.
 3. Redeploy after pushing the changes.
 
-Open `/admin` to add, edit, or delete products, or use **Homepage editor** to change the shop logo, hero artwork/text/background, section headings, colors, and footer details. API endpoints are served from `/api`, including homepage settings and admin product/homepage editing.
+Open `/admin` to add, edit, or delete products, or use **Homepage editor** to change the shop logo, hero artwork/text/background, section headings, colors, and footer details. Cloudinary product photos are delivered with automatic format and quality selection, and are smart-cropped to 500 × 500 pixels; logo and hero artwork are optimized without cropping. API endpoints are served from `/api`, including homepage settings and admin product/homepage editing.
 
 The local JSON catalog and homepage settings persist while running locally. Vercel deployments have an ephemeral filesystem, so these JSON changes are not durable there unless the catalog/settings storage is moved to another service.

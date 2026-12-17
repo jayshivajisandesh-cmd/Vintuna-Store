@@ -1,0 +1,427 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#fbf8f4">
+  <meta name="description" content="Vintuna — smart people, smart choice. Watches and accessories in Itahari, Nepal.">
+  <title>Vintuna | Smart people, smart choice</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    /* Change these variables to quickly adjust the shop's colors. */
+    :root {
+      color-scheme: light dark;
+      --orange: #f45b25;
+      --navy: #101a33;
+      --page: #fbf8f4;
+      --surface: #fff;
+      --text: #101a33;
+      --muted: #657087;
+      --dial: var(--navy);
+      --dial-text: #fff;
+      --tick: #f6f7fa;
+      --watch-shadow: 16px 28px 65px rgb(16 26 51 / 18%);
+      font-family: "Sora", system-ui, sans-serif;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --page: #0c1222;
+        --surface: #151e32;
+        --text: #f6f7fa;
+        --muted: #b6bfd0;
+        --dial: #f6f7fa;
+        --dial-text: var(--navy);
+        --tick: var(--navy);
+        --watch-shadow: 16px 28px 65px rgb(0 0 0 / 42%);
+      }
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      min-width: 320px;
+      min-height: 100vh;
+      margin: 0;
+      display: grid;
+      place-items: center;
+      color: var(--text);
+      background:
+        radial-gradient(ellipse at 82% 18%, rgb(244 91 37 / 9%), transparent 32rem),
+        var(--page);
+      transition: background-color 200ms ease, color 200ms ease;
+    }
+
+    .hero {
+      width: min(1120px, calc(100% - 48px));
+      min-height: 680px;
+      margin: 32px auto;
+      padding: 48px 64px;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(380px, 0.95fr);
+      align-items: center;
+      gap: 48px;
+      overflow: hidden;
+      position: relative;
+      isolation: isolate;
+      border: 1px solid rgb(128 139 160 / 14%);
+      border-radius: 32px;
+      background: var(--surface);
+      box-shadow: 0 24px 80px rgb(16 26 51 / 9%);
+    }
+
+    .hero::before {
+      content: "";
+      width: 430px;
+      height: 430px;
+      position: absolute;
+      z-index: -1;
+      left: -250px;
+      bottom: -270px;
+      border: 1px solid rgb(244 91 37 / 16%);
+      border-radius: 50%;
+      box-shadow: 0 0 0 36px rgb(244 91 37 / 3%), 0 0 0 72px rgb(244 91 37 / 3%);
+    }
+
+    .hero-copy { max-width: 490px; }
+
+    .eyebrow {
+      margin: 0 0 20px;
+      display: inline-flex;
+      align-items: center;
+      gap: 9px;
+      color: var(--orange);
+      font-size: 0.74rem;
+      font-weight: 700;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+    }
+
+    .eyebrow::before {
+      content: "";
+      width: 26px;
+      height: 2px;
+      background: currentColor;
+    }
+
+    h1 {
+      max-width: 530px;
+      margin: 0;
+      font-size: clamp(2.6rem, 5.2vw, 4.6rem);
+      font-weight: 700;
+      letter-spacing: -0.075em;
+      line-height: 1.08;
+    }
+
+    h1 span { color: var(--orange); }
+
+    .description {
+      max-width: 410px;
+      margin: 22px 0 30px;
+      color: var(--muted);
+      font-size: 1rem;
+      line-height: 1.8;
+    }
+
+    .actions { display: flex; flex-wrap: wrap; gap: 12px; }
+
+    .button {
+      min-height: 50px;
+      padding: 0 21px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      border: 1px solid transparent;
+      border-radius: 999px;
+      font: inherit;
+      font-size: 0.88rem;
+      font-weight: 700;
+      text-decoration: none;
+      transition: transform 180ms ease, background-color 180ms ease, border-color 180ms ease;
+    }
+
+    .button:hover { transform: translateY(-2px); }
+    .button:focus-visible { outline: 3px solid var(--orange); outline-offset: 4px; }
+
+    .button-primary {
+      color: #fff;
+      background: var(--orange);
+      box-shadow: 0 9px 22px rgb(244 91 37 / 23%);
+    }
+
+    .button-primary:hover { background: #e94c18; }
+
+    .button-secondary {
+      color: var(--text);
+      border-color: rgb(128 139 160 / 35%);
+      background: transparent;
+    }
+
+    .button-secondary:hover { border-color: var(--orange); }
+    .button svg { width: 17px; height: 17px; }
+
+    .watch-area {
+      width: min(100%, 430px);
+      aspect-ratio: 1;
+      justify-self: center;
+      display: grid;
+      place-items: center;
+      position: relative;
+      isolation: isolate;
+    }
+
+    /* Change 20s to make the ring rotate faster or slower. */
+    .text-ring {
+      width: 100%;
+      height: 100%;
+      position: absolute;
+      inset: 0;
+      overflow: visible;
+      animation: ring-spin 20s linear infinite;
+    }
+
+    .text-ring text {
+      fill: var(--orange);
+      font-family: "Sora", system-ui, sans-serif;
+      font-size: 10.5px;
+      font-weight: 700;
+      letter-spacing: 2.45px;
+    }
+
+    @keyframes ring-spin {
+      to { transform: rotate(360deg); }
+    }
+
+    .watch-face {
+      width: min(320px, 74.5%);
+      aspect-ratio: 1;
+      position: relative;
+      border: 12px solid var(--orange);
+      border-radius: 50%;
+      background: var(--dial);
+      box-shadow: var(--watch-shadow), inset 0 0 0 1px rgb(255 255 255 / 13%);
+    }
+
+    .watch-face::before {
+      content: "";
+      position: absolute;
+      inset: 5px;
+      border: 1px solid rgb(244 91 37 / 45%);
+      border-radius: 50%;
+      pointer-events: none;
+    }
+
+    .brand-on-dial {
+      position: absolute;
+      z-index: 2;
+      top: 34%;
+      left: 50%;
+      color: var(--dial-text);
+      font-size: clamp(1.05rem, 2.5vw, 1.45rem);
+      font-weight: 800;
+      letter-spacing: -0.055em;
+      text-shadow: 0 1px 5px var(--dial);
+      transform: translateX(-50%);
+      user-select: none;
+      white-space: nowrap;
+    }
+
+    .tick {
+      width: 3px;
+      height: 11px;
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      border-radius: 3px;
+      background: var(--tick);
+      transform: translate(-50%, -50%) rotate(var(--angle)) translateY(-137px);
+      transform-origin: center;
+      opacity: 0.84;
+    }
+
+    .tick:nth-child(3n + 1) {
+      width: 4px;
+      height: 17px;
+      background: var(--orange);
+      opacity: 1;
+    }
+
+    .hand {
+      position: absolute;
+      z-index: 3;
+      bottom: 50%;
+      left: 50%;
+      border-radius: 99px;
+      transform-origin: 50% 100%;
+      transition: transform 350ms cubic-bezier(0.2, 0.7, 0.3, 1);
+    }
+
+    .hand-hour {
+      width: 7px;
+      height: 72px;
+      background: var(--dial-text);
+      box-shadow: 0 0 0 1px rgb(16 26 51 / 12%);
+    }
+
+    .hand-minute {
+      width: 5px;
+      height: 103px;
+      background: var(--dial-text);
+      box-shadow: 0 0 0 1px rgb(16 26 51 / 12%);
+    }
+
+    .hand-second {
+      z-index: 4;
+      width: 2px;
+      height: 119px;
+      background: var(--orange);
+    }
+
+    .center-dot {
+      width: 13px;
+      height: 13px;
+      position: absolute;
+      z-index: 5;
+      top: 50%;
+      left: 50%;
+      border: 3px solid var(--dial);
+      border-radius: 50%;
+      background: var(--orange);
+      box-shadow: 0 0 0 1px var(--orange);
+      transform: translate(-50%, -50%);
+    }
+
+    .watch-caption {
+      position: absolute;
+      right: 0;
+      bottom: 1%;
+      left: 0;
+      color: var(--muted);
+      font-size: 0.7rem;
+      font-weight: 600;
+      letter-spacing: 0.14em;
+      text-align: center;
+      text-transform: uppercase;
+    }
+
+    @media (max-width: 760px) {
+      .hero {
+        width: min(560px, calc(100% - 28px));
+        min-height: 0;
+        margin: 14px auto;
+        padding: 22px 24px 36px;
+        grid-template-columns: 1fr;
+        gap: 18px;
+        border-radius: 24px;
+      }
+
+      .watch-area {
+        width: min(430px, 100%);
+        grid-row: 1;
+      }
+
+      .hero-copy { grid-row: 2; padding: 0 4px; }
+      .eyebrow { margin-bottom: 13px; font-size: 0.66rem; }
+      h1 { font-size: clamp(2.25rem, 10vw, 3.4rem); }
+      .description { margin: 15px 0 22px; font-size: 0.92rem; }
+      .watch-caption { bottom: 0; font-size: 0.6rem; }
+    }
+
+    @media (max-width: 380px) {
+      .hero { padding-inline: 16px; }
+      .actions { align-items: stretch; flex-direction: column; }
+      .button { width: 100%; }
+    }
+
+    /* Keep the live clock, but stop the decorative ring for reduced motion. */
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { scroll-behavior: auto !important; transition-duration: 0.01ms !important; }
+      .text-ring { animation: none; }
+      .button:hover { transform: none; }
+    }
+  </style>
+</head>
+<body>
+  <main class="hero">
+    <div class="hero-copy">
+      <p class="eyebrow">From Itahari, with style</p>
+      <h1>Smart people,<br><span>smart choice.</span></h1>
+      <p class="description">Find your everyday favorite. Explore watches and timeless accessories, thoughtfully picked for you in Itahari, Nepal.</p>
+      <nav class="actions" aria-label="Shop links">
+        <!-- Point this link to your products section or product listing page. -->
+        <a class="button button-primary" href="index.html#productsTitle">
+          Products herne
+          <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </a>
+        <!-- Replace the search query with your shop's exact address if needed. -->
+        <a class="button button-secondary" href="https://www.google.com/maps/search/?api=1&amp;query=Vintuna+Itahari+Nepal" target="_blank" rel="noopener noreferrer">
+          Shop ko location
+          <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="10" r="2.5" stroke="currentColor" stroke-width="1.8"/></svg>
+        </a>
+      </nav>
+    </div>
+
+    <div class="watch-area" role="img" aria-label="Live analog watch showing your local time">
+      <svg class="text-ring" viewBox="0 0 400 400" aria-hidden="true" focusable="false">
+        <defs>
+          <path id="ring-path" d="M 200,17 a 183,183 0 1,1 0,366 a 183,183 0 1,1 0,-366"/>
+        </defs>
+        <text>
+          <!-- Edit this repeated phrase to change the words around the watch. -->
+          <textPath href="#ring-path" textLength="1120" lengthAdjust="spacing">
+            VINTUNA • SMART PEOPLE SMART CHOICE • WATCHES • EYEWEAR • JEWELRY • VINTUNA • SMART PEOPLE SMART CHOICE • WATCHES • EYEWEAR • JEWELRY •
+          </textPath>
+        </text>
+      </svg>
+
+      <div class="watch-face">
+        <span class="brand-on-dial">Vintuna</span>
+        <span class="tick" style="--angle: 0deg"></span>
+        <span class="tick" style="--angle: 30deg"></span>
+        <span class="tick" style="--angle: 60deg"></span>
+        <span class="tick" style="--angle: 90deg"></span>
+        <span class="tick" style="--angle: 120deg"></span>
+        <span class="tick" style="--angle: 150deg"></span>
+        <span class="tick" style="--angle: 180deg"></span>
+        <span class="tick" style="--angle: 210deg"></span>
+        <span class="tick" style="--angle: 240deg"></span>
+        <span class="tick" style="--angle: 270deg"></span>
+        <span class="tick" style="--angle: 300deg"></span>
+        <span class="tick" style="--angle: 330deg"></span>
+        <span class="hand hand-hour" data-hand="hour"></span>
+        <span class="hand hand-minute" data-hand="minute"></span>
+        <span class="hand hand-second" data-hand="second"></span>
+        <span class="center-dot"></span>
+      </div>
+      <span class="watch-caption" aria-hidden="true">Itahari · Nepal</span>
+    </div>
+  </main>
+
+  <script>
+    const hourHand = document.querySelector('[data-hand="hour"]');
+    const minuteHand = document.querySelector('[data-hand="minute"]');
+    const secondHand = document.querySelector('[data-hand="second"]');
+    const clockStartedAt = new Date();
+    const clockStartAngle = (clockStartedAt.getSeconds() + clockStartedAt.getMilliseconds() / 1000) * 6;
+
+    function updateClock() {
+      const now = new Date();
+      const currentSeconds = now.getSeconds() + now.getMilliseconds() / 1000;
+
+      const hourAngle = ((now.getHours() % 12) + now.getMinutes() / 60) * 30;
+      const minuteAngle = (now.getMinutes() + currentSeconds / 60) * 6;
+      const secondAngle = clockStartAngle + (now.getTime() - clockStartedAt.getTime()) * 0.006;
+
+      hourHand.style.transform = `translateX(-50%) rotate(${hourAngle}deg)`;
+      minuteHand.style.transform = `translateX(-50%) rotate(${minuteAngle}deg)`;
+      secondHand.style.transform = `translateX(-50%) rotate(${secondAngle}deg)`;
+    }
+
+    updateClock();
+    window.setInterval(updateClock, 1000);
+  </script>
+</body>
+</html>

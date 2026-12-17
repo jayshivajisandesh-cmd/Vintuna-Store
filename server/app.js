@@ -85,7 +85,7 @@ function hasCloudinaryConfig() {
   );
 }
 
-async function uploadImage(file, folder) {
+async function uploadImage(file, folder, transformations = {}) {
   if (!hasCloudinaryConfig()) {
     if (file.size > 3 * 1024 * 1024) {
       const error = new Error("Choose an image smaller than 3 MB.");
@@ -105,7 +105,15 @@ async function uploadImage(file, folder) {
       resource_type: "image"
     }, (error, result) => {
       if (error) reject(error);
-      else if (result?.secure_url) resolve(result.secure_url);
+      else if (result?.secure_url && result?.public_id) {
+        resolve(cloudinary.url(result.public_id, {
+          secure: true,
+          version: result.version,
+          fetch_format: "auto",
+          quality: "auto",
+          ...transformations
+        }));
+      }
       else reject(new Error("Cloudinary did not return an image URL."));
     });
     stream.end(file.buffer);
@@ -113,7 +121,12 @@ async function uploadImage(file, folder) {
 }
 
 async function uploadProductImage(file) {
-  return uploadImage(file, "vintuna/products");
+  return uploadImage(file, "vintuna/products", {
+    crop: "auto",
+    gravity: "auto",
+    width: 500,
+    height: 500
+  });
 }
 
 function validateHomepage(body, existing) {

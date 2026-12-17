@@ -190,7 +190,7 @@ function AdminPanel({ token, products, productsError, productsLoading, busy, toa
             </section>
           </div> : (
             <form className="homepage-editor" onSubmit={onSaveHomepage}>
-              <p className="homepage-upload-note">Text and color changes save without extra setup. Logo and hero artwork uploads need Cloudinary credentials in your local .env file.</p>
+              <p className="homepage-upload-note">The Art Deco crest appears by default; upload custom hero artwork to replace it. Logo and custom hero uploads need Cloudinary credentials in your local .env file.</p>
               <section className="admin-form-card">
                 <div className="admin-card-heading"><span className="section-kicker">BRAND</span><h2>Shop identity & contact</h2></div>
                 <div className="product-form homepage-field-grid">
@@ -651,13 +651,11 @@ function App() {
             </button>
           </div>
           <div className="hero-reference" aria-hidden="true">
-            {homepage.heroArtUrl
-              ? <img className="homepage-hero-art" src={homepage.heroArtUrl} alt="" />
-              : <div className="reference-fallback">
-                <div className="fallback-bag"><span>{homepage.shopName.charAt(0) || "V"}</span></div>
-                <div className="fallback-watch"><i /></div>
-                <div className="fallback-glasses"><i /><i /></div>
-              </div>}
+            <img
+              className={homepage.heroArtUrl ? "homepage-hero-art" : "homepage-hero-art is-default-art"}
+              src={homepage.heroArtUrl || "/deco_crest.png"}
+              alt=""
+            />
             <span className="hero-price-tag">{homepage.heroPriceLabel} <strong>{homepage.heroPrice}</strong></span>
           </div>
         </section>
