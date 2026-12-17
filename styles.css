@@ -7,6 +7,15 @@
   --cream: #e7ddd6;
   --green: #139a6e;
   --shadow: 0 12px 36px rgba(35, 31, 28, 0.09);
+  --watch-dial: #101a33;
+  --watch-dial-ink: #f6f7fa;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --watch-dial: #f6f7fa;
+    --watch-dial-ink: #101a33;
+  }
 }
 
 * { box-sizing: border-box; }
@@ -46,7 +55,7 @@ a { color: inherit; text-decoration: none; }
 .nav-links button { border: 0; border-bottom: 2px solid transparent; background: transparent; color: #555760; font-size: 13px; font-weight: 700; }
 .nav-links button:hover { color: var(--accent-color, var(--orange)); border-bottom-color: var(--accent-color, var(--orange)); }
 
-.hero { height: 390px; margin-top: 22px; border-radius: 14px; position: relative; overflow: hidden; background:
+.hero { height: 430px; margin-top: 22px; border-radius: 14px; position: relative; overflow: hidden; background:
   radial-gradient(circle at 82% 18%, rgba(232,196,148,.3) 0 5px, transparent 6px),
   linear-gradient(110deg, var(--hero-start, #2e0f15) 0%, var(--hero-middle, #2e0f15) 58%, var(--hero-end, #2e0f15) 100%);
   display: grid; grid-template-columns: 48% 52%; }
@@ -62,14 +71,24 @@ a { color: inherit; text-decoration: none; }
 .primary-button span { margin-left: 15px; color: #ff956a; }
 .hero .primary-button { background: #e8c494; color: #2e0f15; }
 .hero .primary-button span { color: #8a623e; }
-.hero-reference { position: relative; height: 100%; display: grid; place-items: center; isolation: isolate; }
-.hero-reference:before { content: ""; position: absolute; width: 330px; height: 330px; border-radius: 50%; border: 1px solid rgba(232,196,148,.55); box-shadow: 0 0 0 38px rgba(232,196,148,.08); z-index: -1; }
-.hero-reference img { position: absolute; z-index: 3; width: 270px; height: 270px; border: 10px solid rgba(255,255,255,.82); border-radius: 50%; object-fit: cover; box-shadow: 0 28px 55px rgba(88,62,40,.22); }
-.hero-reference img.is-hidden { display: none; }
-.hero-reference img.homepage-hero-art { border: 0; border-radius: 0; width: min(390px, 90%); height: min(340px, 90%); object-fit: contain; background: transparent; box-shadow: none; }
-.hero-reference img.homepage-hero-art.is-default-art { width: 100%; height: 100%; object-fit: cover; transform: scale(1.35); }
-.hero-price-tag { position: absolute; z-index: 5; right: 38px; bottom: 38px; width: 108px; height: 60px; border: 5px solid #f5dfc0; border-radius: 50%; background: #e8c494; color: #2e0f15; display: grid; place-content: center; text-align: center; font-size: 9px; transform: rotate(-5deg); box-shadow: 0 12px 24px rgba(0,0,0,.24); }
-.hero-price-tag strong { display: block; margin-top: 2px; font-size: 12px; }
+.hero-price-note { width: fit-content; margin: 15px 0 0 !important; padding: 7px 12px; border: 1px solid rgba(232,196,148,.4); border-radius: 999px; color: #f2ddc3 !important; font-size: 11px !important; }
+.hero-price-note strong { margin-left: 4px; color: #e8c494; }
+.hero-watch-area { width: min(420px, 100%); aspect-ratio: 1; position: relative; justify-self: center; display: grid; place-items: center; isolation: isolate; }
+.hero-watch-art { width: 75%; height: 75%; position: absolute; z-index: 0; object-fit: contain; opacity: .2; }
+.hero-watch-ring { width: 100%; height: 100%; position: absolute; z-index: 2; overflow: visible; animation: vintuna-watch-spin 20s linear infinite; }
+.hero-watch-ring text { fill: #e8c494; font-family: "Sora", "Manrope", sans-serif; font-size: 10.5px; font-weight: 800; letter-spacing: 2.45px; }
+@keyframes vintuna-watch-spin { to { transform: rotate(360deg); } }
+.hero-watch-face { width: min(320px, 74.5%); aspect-ratio: 1; position: relative; z-index: 1; container-type: inline-size; border: 12px solid var(--orange); border-radius: 50%; background: var(--watch-dial); box-shadow: 0 20px 48px rgba(0,0,0,.3), inset 0 0 0 1px rgba(255,255,255,.12); }
+.hero-watch-face:before { content: ""; position: absolute; inset: 5px; border: 1px solid rgba(232,196,148,.45); border-radius: 50%; pointer-events: none; }
+.hero-watch-brand { position: absolute; z-index: 2; top: 34%; left: 50%; color: var(--watch-dial-ink); font-family: "Sora", "Manrope", sans-serif; font-size: clamp(.9rem, 8cqi, 1.45rem); font-weight: 800; letter-spacing: -.055em; text-shadow: 0 1px 5px var(--watch-dial); transform: translateX(-50%); white-space: nowrap; }
+.hero-watch-tick { width: 3px; height: 3.7cqi; position: absolute; top: 50%; left: 50%; border-radius: 3px; background: var(--watch-dial-ink); transform: translate(-50%, -50%) rotate(var(--tick-angle)) translateY(-43cqi); opacity: .84; }
+.hero-watch-tick.major { width: 4px; height: 5.7cqi; background: var(--orange); opacity: 1; }
+.hero-watch-hand { position: absolute; z-index: 3; bottom: 50%; left: 50%; border-radius: 99px; transform-origin: 50% 100%; transition: transform 350ms cubic-bezier(.2,.7,.3,1); }
+.hero-watch-hand.hour { width: 2.4cqi; height: 23cqi; background: var(--watch-dial-ink); }
+.hero-watch-hand.minute { width: 1.7cqi; height: 34cqi; background: var(--watch-dial-ink); }
+.hero-watch-hand.second { width: .7cqi; height: 39cqi; z-index: 4; background: var(--orange); }
+.hero-watch-center { width: 4.4cqi; aspect-ratio: 1; position: absolute; z-index: 5; top: 50%; left: 50%; border: 3px solid var(--watch-dial); border-radius: 50%; background: var(--orange); box-shadow: 0 0 0 1px var(--orange); transform: translate(-50%, -50%); }
+.hero-watch-caption { position: absolute; z-index: 3; bottom: 2%; color: #e8c494; font-size: 9px; font-weight: 800; letter-spacing: 2px; text-transform: uppercase; }
 .hero-ring { position: absolute; border-radius: 50%; border: 1px solid rgba(255,255,255,.8); }
 .ring-one { width: 330px; height: 330px; right: 48px; top: 28px; }
 .ring-two { width: 230px; height: 230px; right: 98px; top: 78px; }
@@ -306,14 +325,13 @@ footer { background: var(--footer-background, #242529); color: #cfd0d4; }
   .search select { display: none; }
   .search input { padding: 0 12px; }
   .category-nav { display: none; }
-  .hero { height: 390px; margin-top: 12px; grid-template-columns: 1fr; }
-  .hero-copy { padding: 28px 24px; justify-content: flex-start; }
+  .hero { height: auto; min-height: 0; margin-top: 12px; padding: 20px 16px 26px; grid-template-columns: 1fr; gap: 0; }
+  .hero-watch-area { width: min(380px, 100%); grid-row: 1; }
+  .hero-copy { grid-row: 2; padding: 16px 8px 0; justify-content: flex-start; }
   .hero h1 { font-size: 38px; }
   .hero-copy p { max-width: 210px; }
-  .hero-reference { position: absolute; right: -65px; bottom: -35px; width: 330px; height: 280px; opacity: .92; }
-  .hero-reference:before { width: 230px; height: 230px; }
-  .hero-reference img { width: 210px; height: 210px; }
-  .hero-price-tag { right: 42px; bottom: 34px; }
+  .hero-price-note { margin-top: 12px !important; }
+  .hero-watch-caption { font-size: 8px; }
   .deal-strip { padding: 10px; }
   .deal-title small { display: none; }
   .deal-icon { width: 34px; height: 34px; }
@@ -366,4 +384,9 @@ footer { background: var(--footer-background, #242529); color: #cfd0d4; }
   .category-grid { grid-template-columns: repeat(2, 1fr); }
   .category-card:last-child { display: flex; }
   .product-image { height: 138px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero-watch-ring { animation: none; }
+  .hero-watch-hand { transition: none; }
 }

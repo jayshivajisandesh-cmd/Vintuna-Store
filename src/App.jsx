@@ -45,6 +45,67 @@ function ProductImage({ product, className = "" }) {
   );
 }
 
+function LiveWatch({ artworkUrl }) {
+  const [clock, setClock] = useState(() => {
+    const now = new Date();
+    return {
+      now,
+      secondAngle: (now.getSeconds() + now.getMilliseconds() / 1000) * 6
+    };
+  });
+
+  useEffect(() => {
+    let lastTimestamp = clock.now.getTime();
+    let secondAngle = clock.secondAngle;
+    const timer = window.setInterval(() => {
+      const timestamp = Date.now();
+      secondAngle += (timestamp - lastTimestamp) * 0.006;
+      lastTimestamp = timestamp;
+      setClock({ now: new Date(timestamp), secondAngle });
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, []);
+
+  const seconds = clock.now.getSeconds() + clock.now.getMilliseconds() / 1000;
+  const hourAngle = ((clock.now.getHours() % 12) + clock.now.getMinutes() / 60) * 30;
+  const minuteAngle = (clock.now.getMinutes() + seconds / 60) * 6;
+
+  return (
+    <div
+      className="hero-watch-area"
+      role="img"
+      aria-label={`Live watch showing ${clock.now.toLocaleTimeString()}`}
+    >
+      {artworkUrl && <img className="hero-watch-art" src={artworkUrl} alt="" />}
+      <svg className="hero-watch-ring" viewBox="0 0 400 400" aria-hidden="true" focusable="false">
+        <defs>
+          <path id="vintuna-watch-ring" d="M 200,17 a 183,183 0 1,1 0,366 a 183,183 0 1,1 0,-366" />
+        </defs>
+        <text>
+          <textPath href="#vintuna-watch-ring" textLength="1120" lengthAdjust="spacing">
+            VINTUNA • SMART PEOPLE SMART CHOICE • WATCHES • EYEWEAR • JEWELRY • VINTUNA • SMART PEOPLE SMART CHOICE • WATCHES • EYEWEAR • JEWELRY •
+          </textPath>
+        </text>
+      </svg>
+      <div className="hero-watch-face">
+        <span className="hero-watch-brand">Vintuna</span>
+        {Array.from({ length: 12 }, (_, index) => (
+          <span
+            className={`hero-watch-tick${index % 3 === 0 ? " major" : ""}`}
+            key={index}
+            style={{ "--tick-angle": `${index * 30}deg` }}
+          />
+        ))}
+        <span className="hero-watch-hand hour" style={{ transform: `translateX(-50%) rotate(${hourAngle}deg)` }} />
+        <span className="hero-watch-hand minute" style={{ transform: `translateX(-50%) rotate(${minuteAngle}deg)` }} />
+        <span className="hero-watch-hand second" style={{ transform: `translateX(-50%) rotate(${clock.secondAngle}deg)` }} />
+        <span className="hero-watch-center" />
+      </div>
+      <span className="hero-watch-caption" aria-hidden="true">Itahari · Nepal</span>
+    </div>
+  );
+}
+
 function ProductGallery({ product }) {
   const [selectedImage, setSelectedImage] = useState("");
   const imageUrls = Array.isArray(product.imageUrls)
@@ -190,7 +251,7 @@ function AdminPanel({ token, products, productsError, productsLoading, busy, toa
             </section>
           </div> : (
             <form className="homepage-editor" onSubmit={onSaveHomepage}>
-              <p className="homepage-upload-note">The Art Deco crest appears by default; upload custom hero artwork to replace it. Logo and custom hero uploads need Cloudinary credentials in your local .env file.</p>
+              <p className="homepage-upload-note">The live watch and rotating Vintuna text appear by default. Uploaded hero artwork is shown as a subtle backdrop; logo and custom hero uploads need Cloudinary credentials in your local .env file.</p>
               <section className="admin-form-card">
                 <div className="admin-card-heading"><span className="section-kicker">BRAND</span><h2>Shop identity & contact</h2></div>
                 <div className="product-form homepage-field-grid">
@@ -649,15 +710,9 @@ function App() {
             <button className="primary-button" type="button" onClick={() => document.getElementById("productsTitle")?.scrollIntoView({ behavior: "smooth" })}>
               {homepage.heroCta} <span>→</span>
             </button>
+            <p className="hero-price-note">{homepage.heroPriceLabel} <strong>{homepage.heroPrice}</strong></p>
           </div>
-          <div className="hero-reference" aria-hidden="true">
-            <img
-              className={homepage.heroArtUrl ? "homepage-hero-art" : "homepage-hero-art is-default-art"}
-              src={homepage.heroArtUrl || "/deco_crest.png"}
-              alt=""
-            />
-            <span className="hero-price-tag">{homepage.heroPriceLabel} <strong>{homepage.heroPrice}</strong></span>
-          </div>
+          <LiveWatch artworkUrl={homepage.heroArtUrl} />
         </section>
 
         <section className="deal-strip container">
